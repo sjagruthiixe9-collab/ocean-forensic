@@ -1,0 +1,71 @@
+{
+  "project_name": "OCEAN FORENSIC",
+  "version": "1.0.0",
+  "app_type": "hybrid_fullstack dashboard",
+  "theme": "dark",
+  "typography": {
+    "heading": "Outfit, sans-serif",
+    "body": "IBM Plex Sans, sans-serif",
+    "mono": "JetBrains Mono, monospace"
+  },
+  "colors": {
+    "primary": "#00F0FF",
+    "secondary": "#0A84FF",
+    "background": "#070B14",
+    "surface": "#0E1526",
+    "surface_border": "#1E293B",
+    "text": "#F1F5F9",
+    "muted": "#94A3B8",
+    "accent_alert": "#FF3B30",
+    "accent_success": "#30D158",
+    "accent_warning": "#FF9F0A"
+  },
+  "visual_enhancers": {
+    "glassmorphism": "backdrop-blur-xl bg-slate-950/70 border border-slate-800/80",
+    "glow_effects": "shadow-[0_0_20px_rgba(0,240,255,0.15)]",
+    "scanlines": true
+  },
+  "grids": {
+    "dashboard_grid": "grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6",
+    "bento_grid": "grid-cols-1 lg:grid-cols-12 gap-8"
+  },
+  "layouts": {
+    "sidebar": "Fixed left navigation with active state glow, collapsed/expanded states, and route links",
+    "top_bar": "Command center status bar with live telemetry, UTC clock, active investigation switcher, and demo mode indicator",
+    "map_centerpiece": "Interactive Leaflet/SVG maritime command map with layer toggles (SAR Slicks, Drift Vectors, AIS Tracks, Source Zones) and Time Slider"
+  },
+  "motion": {
+    "transitions": "transition-all duration-200 ease-in-out",
+    "hover_effects": "hover:scale-[1.01] hover:border-cyan-500/50"
+  },
+  "accessibility": {
+    "contrast_ratio": "WCAG AA compliant dark maritime high contrast",
+    "aria_labels": "MANDATORY on all interactive icons, buttons, and form controls",
+    "data_testids": "MANDATORY on all buttons, links, inputs, and widgets (e.g. data-testid='load-demo-btn')"
+  },
+  "media": {
+    "images": [
+      {
+        "category": "hero_maritime",
+        "url": "https://images.unsplash.com/photo-1642864835712-a9e172ceeafe",
+        "description": "Cargo ship in open ocean for telemetry and background context"
+      },
+      {
+        "category": "radar_satellite",
+        "url": "https://images.unsplash.com/photo-1481697943534-ea55b5ce970b",
+        "description": "Satellite radar observation dish"
+      }
+    ]
+  },
+  "library_stack": {
+    "backend": ["FastAPI", "Motor / PyMongo", "Pydantic", "Uvicorn"],
+    "frontend": ["React", "Tailwind CSS", "Lucide React", "Recharts", "Leaflet / React-Leaflet", "Sonner"]
+  },
+  "instructions_to_main_agent": [
+    "Ensure MongoDB connection fallback to mock in-memory store if MongoDB daemon is unreachable so the hackathon demo never fails.",
+    "Implement all 8 dashboard routes: Dashboard, Spill Detection, Drift Reconstruction, AIS Vessels, Source Attribution, Evidence Timeline, Reports, and Settings.",
+    "Ensure 'Enter Demo Mode' loads the default preconfigured investigation ('Investigation #SIH-2026-OMAN-04: Ras Al Hadd Oil Spill') instantly with 10 demo vessels, SAR polygons, wind/current vectors, and explainable scoring.",
+    "Add data-testid attributes to all buttons, tabs, inputs, and key widgets.",
+    "Ensure responsive layout with zero horizontal overflow."
+  ]
+}
