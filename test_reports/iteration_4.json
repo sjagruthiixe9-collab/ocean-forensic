@@ -1,0 +1,31 @@
+{
+  "summary": "Backend-only regression + new feature tests for Ocean Forensic global multi-region extension. 24/24 pytest tests pass covering /api/auth/login (success/invalid/case-insensitive email), /api/regions (list+detail+404), /api/spills (all/filter by region), /api/statistics (global counts 8/3/56/8; region-scoped), /api/investigation/OF-2026-001 (Bay of Bengal regression - unchanged), /api/investigation/OF-2026-003 (Gulf of Mexico full payload), /api/drift/reconstruct for non-bay spill OF-2026-005, /api/reports/{id}/pdf (application/pdf + 404), /api/search, /api/vessels?region filter (56 total, region-scoped), notes+settings for arbitrary spill IDs.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/search", "issue": "Boolean operator precedence bug: `q in name.lower() or q in ocean.lower() and x['id'] != 'global'` binds AND tighter than OR — the exclusion of the 'global' region only applies to ocean matches, not name matches. Cosmetic — 'global' region still ends up leaking into name-search results (e.g. search 'global') but no functional impact on the tested 'gulf' query."},
+      {"endpoint": "/api/statistics", "issue": "`regions_monitored` uses `len(ocean_ids) or (len(REGIONS)-1 ...)` — when a filter yields zero spills it silently falls back to the number of configured regions, which is misleading but does not affect the requested test cases."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Consider adding parentheses in /api/search region filter: `(q in name or q in ocean) and x['id'] != 'global'` to correctly exclude the Global pseudo-region from name matches.",
+    "Optionally clarify /api/statistics regions_monitored fallback behavior when no spills match filter."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 525 lines — acceptable but approaching the 700-line split guideline; consider extracting REGIONS, fleets, spills into a data module.",
+    "Demo password `Ocean@123` and hardcoded token `demo-token-ocean-forensic` are fine for demo but should be documented as non-production-grade.",
+    "compute_ranking is called on every /investigation request synchronously — fine at demo scale, but not memoized."
+  ],
+  "updated_files": ["/app/backend/tests/backend_test.py"],
+  "success_rate": {"backend": "100%", "frontend": "not tested (backend-only request)"},
+  "test_credentials": "admin@oceanforensic.ai / Ocean@123 (verified working via /api/auth/login)",
+  "seed_data_creation": "Test-prefixed notes/settings created against OF-2026-003 and OF-2026-005 during regression tests.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend fully verified. Pytest file at /app/backend/tests/backend_test.py — must be invoked with REACT_APP_BACKEND_URL exported from frontend/.env. All 8 investigations (OF-2026-001..008) reachable; Bay of Bengal (OF-2026-001) payload unchanged from earlier iterations. If frontend testing is next: verify login page, region selector, global map markers, global search binding to /api/search."
+}

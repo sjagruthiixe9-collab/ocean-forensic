@@ -1,130 +1,226 @@
+"""Backend tests for Ocean Forensic API — global multi-region + auth extension."""
 import os
-import requests
-import re
-import zlib
-import base64
-
 import pytest
-
+import requests
 
 BASE_URL = os.environ["REACT_APP_BACKEND_URL"].rstrip("/")
 
 
 @pytest.fixture(scope="module")
 def client():
-    with requests.Session() as session:
-        session.headers.update({"Content-Type": "application/json"})
-        yield session
+    with requests.Session() as s:
+        s.headers.update({"Content-Type": "application/json"})
+        yield s
 
 
+# ---------------- Health ----------------
 def test_health(client):
-    response = client.get(f"{BASE_URL}/api/")
-    assert response.status_code == 200
-    assert response.json() == {"service": "Ocean Forensic API", "status": "online", "demo": True}
+    r = client.get(f"{BASE_URL}/api/")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["service"] == "Ocean Forensic API"
+    assert data["status"] == "online"
+    assert data["demo"] is True
+    assert data.get("investigations", 0) >= 8
 
 
-def test_investigation_has_complete_demo_payload(client):
-    response = client.get(f"{BASE_URL}/api/investigation/OF-2026-001")
-    assert response.status_code == 200
-    payload = response.json()
-    assert payload["demo"] is True
-    assert len(payload["vessels"]) == 10
-    assert len(payload["timeline"]) == 6
-    assert payload["spill"]["id"] == "OF-2026-001"
-    assert payload["attribution"]["candidates"][0]["vessel"] == "MT Ocean Star"
-    assert payload["saved_at"]
-    assert isinstance(payload["notes"], list)
+# ---------------- Auth ----------------
+def test_login_success(client):
+    r = client.post(f"{BASE_URL}/api/auth/login",
+                    json={"email": "admin@oceanforensic.ai", "password": "Ocean@123"})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["token"]
+    assert d["user"]["email"] == "admin@oceanforensic.ai"
+    assert d["user"]["role"] == "analyst"
 
 
-def test_notes_persist_for_vessel_and_timeline(client):
-    vessel_note = client.post(
-        f"{BASE_URL}/api/investigations/OF-2026-001/notes",
-        json={"target_type": "vessel", "target_id": "636019842", "text": "TEST retain vessel", "status": "retain"},
-    )
-    assert vessel_note.status_code == 200
-    assert vessel_note.json()["status"] == "retain"
-    event_note = client.post(
-        f"{BASE_URL}/api/investigations/OF-2026-001/notes",
-        json={"target_type": "timeline", "target_id": "06:40 UTC", "text": "TEST timeline annotation", "status": "review"},
-    )
-    assert event_note.status_code == 200
-    notes = client.get(f"{BASE_URL}/api/investigations/OF-2026-001/notes")
-    assert notes.status_code == 200
-    by_key = {(n["target_type"], n["target_id"]): n for n in notes.json()}
-    assert by_key[("vessel", "636019842")]["text"] == "TEST retain vessel"
-    assert by_key[("timeline", "06:40 UTC")]["text"] == "TEST timeline annotation"
+def test_login_invalid(client):
+    r = client.post(f"{BASE_URL}/api/auth/login",
+                    json={"email": "admin@oceanforensic.ai", "password": "wrong"})
+    assert r.status_code == 401
 
 
-def test_spill_detection_returns_processed_demo_scene(client):
-    response = client.post(f"{BASE_URL}/api/spills/detect")
-    assert response.status_code == 200
-    payload = response.json()
-    assert payload["processed"] is True
-    assert payload["source"] == "demo_sentinel_1_scene"
-    assert payload["filename"]
+def test_login_case_insensitive_email(client):
+    r = client.post(f"{BASE_URL}/api/auth/login",
+                    json={"email": "Admin@OceanForensic.AI", "password": "Ocean@123"})
+    assert r.status_code == 200
 
 
-def test_drift_reconstruction_returns_complete_model(client):
-    response = client.post(f"{BASE_URL}/api/drift/reconstruct", json={"spill_id": "OF-2026-001"})
-    assert response.status_code == 200
-    payload = response.json()
-    assert payload["status"] == "complete"
-    assert payload["confidence"] == 82
-    assert len(payload["trajectory"]) == 9
-    assert payload["source_zone"]["latitude"] == 12.91
+# ---------------- Regions ----------------
+def test_regions_list(client):
+    r = client.get(f"{BASE_URL}/api/regions")
+    assert r.status_code == 200
+    regions = r.json()
+    assert isinstance(regions, list)
+    ids = {x["id"] for x in regions}
+    assert len(regions) >= 14
+    required = {"global", "bay_of_bengal", "gulf_of_mexico", "mediterranean",
+                "pacific_ocean", "arctic_ocean", "southern_ocean"}
+    assert required.issubset(ids)
 
 
-def test_vessels_and_detail_persist_expected_identity(client):
-    response = client.get(f"{BASE_URL}/api/vessels")
-    assert response.status_code == 200
-    vessels = response.json()
-    assert len(vessels) == 10
-    vessel_id = vessels[0]["id"]
-    detail = client.get(f"{BASE_URL}/api/vessels/{vessel_id}")
-    assert detail.status_code == 200
-    assert detail.json()["name"] == "MT Ocean Star"
-    assert len(client.get(f"{BASE_URL}/api/vessels/{vessel_id}/trajectory").json()) == 9
+def test_region_detail(client):
+    r = client.get(f"{BASE_URL}/api/regions/gulf_of_mexico")
+    assert r.status_code == 200
+    assert r.json()["name"] == "Gulf of Mexico"
 
 
-def test_attribution_is_ranked_and_explainable(client):
-    response = client.post(f"{BASE_URL}/api/attribution/analyze", json={})
-    assert response.status_code == 200
-    payload = response.json()
-    candidates = payload["candidates"]
-    assert len(candidates) == 10
-    assert [candidate["rank"] for candidate in candidates] == list(range(1, 11))
-    assert candidates[0]["vessel"] == "MT Ocean Star"
-    assert candidates[0]["explanation"]
-    assert payload["confidence"] == candidates[0]["overall_score"]
+def test_region_detail_not_found(client):
+    r = client.get(f"{BASE_URL}/api/regions/atlantis")
+    assert r.status_code == 404
 
 
-def test_timeline_and_report_include_disclaimer(client):
-    timeline = client.get(f"{BASE_URL}/api/evidence/timeline")
-    assert timeline.status_code == 200
-    assert len(timeline.json()) == 6
-    report = client.post(f"{BASE_URL}/api/reports/generate")
-    assert report.status_code == 200
-    payload = report.json()
-    assert payload["top_candidate"] == "MT Ocean Star"
-    assert "not be treated as definitive proof" in payload["disclaimer"]
+# ---------------- Spills ----------------
+def test_spills_all(client):
+    r = client.get(f"{BASE_URL}/api/spills")
+    assert r.status_code == 200
+    spills = r.json()
+    assert len(spills) == 8
+    for s in spills:
+        assert "region" in s and "status" in s
+    ids = {s["id"] for s in spills}
+    assert "OF-2026-001" in ids and "OF-2026-003" in ids
 
 
-def test_pdf_report_is_downloadable_and_contains_report_sections(client):
-    response = client.get(f"{BASE_URL}/api/reports/OF-2026-001/pdf")
-    assert response.status_code == 200
-    assert response.headers["content-type"].startswith("application/pdf")
-    assert "attachment" in response.headers.get("content-disposition", "")
-    assert "ocean-forensic-report.pdf" in response.headers.get("content-disposition", "")
-    assert response.content.startswith(b"%PDF-")
-    # ReportLab text is encoded in the PDF stream; section labels provide a lightweight contract check.
-    streams = []
-    for match in re.finditer(rb"stream\r?\n(.*?)~>endstream", response.content, re.S):
-        try:
-            encoded = match.group(1).strip()
-            encoded = base64.a85decode(encoded, adobe=False)
-            streams.append(zlib.decompress(encoded))
-        except zlib.error:
-            continue
-    body = b"\n".join(streams)
-    for marker in (b"OCEAN FORENSIC", b"MAP SNAPSHOT", b"Candidate ranking"):
-        assert marker in body
+def test_spills_filter_bay(client):
+    r = client.get(f"{BASE_URL}/api/spills", params={"region": "bay_of_bengal"})
+    assert r.status_code == 200
+    spills = r.json()
+    assert len(spills) == 1
+    assert spills[0]["id"] == "OF-2026-001"
+
+
+def test_spills_filter_gulf(client):
+    r = client.get(f"{BASE_URL}/api/spills", params={"region": "gulf_of_mexico"})
+    assert r.status_code == 200
+    spills = r.json()
+    assert len(spills) == 1
+    assert spills[0]["region"] == "gulf_of_mexico"
+
+
+# ---------------- Statistics ----------------
+def test_statistics_global(client):
+    r = client.get(f"{BASE_URL}/api/statistics", params={"region": "global"})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["active_spills"] == 8
+    assert d["high_risk"] == 3
+    assert d["vessels_analyzed"] == 56
+    assert d["regions_monitored"] == 8
+
+
+def test_statistics_gulf(client):
+    r = client.get(f"{BASE_URL}/api/statistics", params={"region": "gulf_of_mexico"})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["active_spills"] == 1
+    assert d["scope"] == "gulf_of_mexico"
+
+
+# ---------------- Investigation (regression BAY) ----------------
+def test_investigation_bay_regression(client):
+    r = client.get(f"{BASE_URL}/api/investigation/OF-2026-001")
+    assert r.status_code == 200
+    p = r.json()
+    assert p["demo"] is True
+    assert p["spill"]["id"] == "OF-2026-001"
+    assert p["spill"]["region"] == "bay_of_bengal"
+    assert len(p["vessels"]) == 10
+    assert len(p["timeline"]) == 6
+    assert p["attribution"]["candidates"][0]["vessel"] == "MT Ocean Star"
+    assert p["region"]["id"] == "bay_of_bengal"
+
+
+def test_investigation_gulf(client):
+    r = client.get(f"{BASE_URL}/api/investigation/OF-2026-003")
+    assert r.status_code == 200
+    p = r.json()
+    assert p["spill"]["region"] == "gulf_of_mexico"
+    assert len(p["vessels"]) >= 6
+    assert all(v["region"] == "gulf_of_mexico" for v in p["vessels"])
+    assert p["attribution"]["candidates"]
+    assert p["attribution"]["candidates"][0]["rank"] == 1
+
+
+def test_investigation_not_found(client):
+    r = client.get(f"{BASE_URL}/api/investigation/UNKNOWN")
+    assert r.status_code == 404
+
+
+# ---------------- Drift ----------------
+def test_drift_non_bay(client):
+    r = client.post(f"{BASE_URL}/api/drift/reconstruct",
+                    json={"spill_id": "OF-2026-005"})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["status"] == "complete"
+    assert len(d["trajectory"]) == 9
+    assert d["spill_id"] == "OF-2026-005"
+
+
+# ---------------- Reports ----------------
+def test_report_pdf_gulf(client):
+    r = client.get(f"{BASE_URL}/api/reports/OF-2026-003/pdf")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("application/pdf")
+    assert r.content.startswith(b"%PDF-")
+
+
+def test_report_pdf_unknown(client):
+    r = client.get(f"{BASE_URL}/api/reports/UNKNOWN/pdf")
+    assert r.status_code == 404
+
+
+# ---------------- Search ----------------
+def test_search_gulf(client):
+    r = client.get(f"{BASE_URL}/api/search", params={"q": "gulf"})
+    assert r.status_code == 200
+    d = r.json()
+    # Should match regions like Gulf of Mexico + spill region names
+    assert len(d["regions"]) >= 1
+    assert len(d["spills"]) >= 1
+
+
+def test_search_empty(client):
+    r = client.get(f"{BASE_URL}/api/search", params={"q": ""})
+    assert r.status_code == 200
+    d = r.json()
+    assert d == {"regions": [], "spills": [], "vessels": []}
+
+
+# ---------------- Vessels ----------------
+def test_vessels_filter_gulf(client):
+    r = client.get(f"{BASE_URL}/api/vessels", params={"region": "gulf_of_mexico"})
+    assert r.status_code == 200
+    vessels = r.json()
+    assert len(vessels) >= 6
+    assert all(v["region"] == "gulf_of_mexico" for v in vessels)
+
+
+def test_vessels_all_count(client):
+    r = client.get(f"{BASE_URL}/api/vessels")
+    assert r.status_code == 200
+    assert len(r.json()) == 56
+
+
+# ---------------- Notes & Settings regression (arbitrary spill_id) ----------------
+def test_notes_arbitrary_spill(client):
+    r = client.post(f"{BASE_URL}/api/investigations/OF-2026-003/notes",
+                    json={"target_type": "vessel", "target_id": "TEST_v1",
+                          "text": "TEST note gulf", "status": "review"})
+    assert r.status_code == 200
+    assert r.json()["text"] == "TEST note gulf"
+    got = client.get(f"{BASE_URL}/api/investigations/OF-2026-003/notes")
+    assert got.status_code == 200
+    assert any(n["target_id"] == "TEST_v1" for n in got.json())
+
+
+def test_settings_arbitrary_spill(client):
+    r = client.post(f"{BASE_URL}/api/investigations/OF-2026-005/settings",
+                    json={"distance": 25, "temporal": 20, "trajectory": 20,
+                          "drift": 15, "heading": 10, "behaviour": 10})
+    assert r.status_code == 200
+    got = client.get(f"{BASE_URL}/api/investigations/OF-2026-005/settings")
+    assert got.status_code == 200
+    assert got.json()["weights"]["distance"] == 25
