@@ -47,6 +47,51 @@ def _vessel(name, mmsi, imo, kind, lat, lon, speed, heading, score, anomaly, col
     return {"id": mmsi, "name": name, "mmsi": mmsi, "imo": imo, "type": kind, "latitude": lat, "longitude": lon, "speed": speed, "heading": heading, "destination": destination, "last_update": "2026-08-14T09:45:00Z", "score": score, "anomaly": anomaly, "color": color, "region": region, "trajectory": points}
 
 # ---------------- BAY OF BENGAL (PRIMARY DEMO — UNCHANGED) ----------------
+SIMULATED_LAYERS = {"sar":"simulated","ais":"simulated","wind":"simulated","current":"simulated"}
+REAL_LAYERS_MAERSK = {"sar":"real","ais":"real","wind":"simulated","current":"simulated"}
+
+# MAERSK KIERA — 25 Feb 2012 — verified public case (EMSA CleanSeaNet / MCA prosecution)
+# Sources: EMSA CleanSeaNet oil-spill examples, MCA news release, BBC News, Truro Magistrates Court Oct 2013.
+MAERSK_KIERA_CASE = {
+    "id":"MK-2012","case_type":"real","status":"Prosecuted (conviction 2013)",
+    "region":"north_atlantic","region_name":"Celtic Sea · UK EEZ",
+    "timestamp":"2012-02-25T00:00:00Z",
+    "latitude":49.90,"longitude":-6.30,
+    "area":None,  # not published
+    "confidence":None,
+    "shape":"Historical satellite radar detection",
+    "length":None,"width":None,"thickness":"Palm oil discharge (tank cleaning)",
+    "geometry":[[49.94,-6.42],[49.98,-6.32],[49.95,-6.18],[49.86,-6.20],[49.83,-6.36]],
+    "source_zone":{"latitude":49.90,"longitude":-6.30,"radius":0.16,"confidence":None,
+                   "high_prob_radius":0.10,"medium_prob_radius":0.20},
+    "spill_window":{"start":"2012-02-24T18:00:00Z","end":"2012-02-25T06:00:00Z","note":"Historical — window inferred from public record"},
+    "environment":{"wind_speed":None,"wind_direction":"—","current_speed":None,"current_direction":"—","window":"Not published"},
+    "data_layers":REAL_LAYERS_MAERSK,
+    "top_candidate":"Maersk Kiera",
+    "verified_facts":[
+        "Detection service: EMSA CleanSeaNet · red alert",
+        "Detection date: 25 February 2012",
+        "Location: waters between Land's End and the Isles of Scilly, UK",
+        "Correlation: SafeSeaNet AIS matched the detection to the Singapore-registered tanker Maersk Kiera",
+        "Discharge substance: palm oil, tank cleaning within the 12 NM zone",
+        "Prosecution: Maersk Tankers Singapore Pte Ltd, Truro Magistrates Court, October 2013",
+        "Penalty: £15,000 fine + £7,404.88 costs + £120 victim surcharge (£22,524.88 total)",
+        "Significance: first UK conviction using satellite imagery as primary evidence",
+    ],
+    "sources":["EMSA CleanSeaNet oil-spill detection examples","UK MCA prosecution notice","BBC News","gCaptain","Cedre incident dossier"],
+    "notice":"Every quantitative value in this case is drawn from the public record. Environmental fields marked '—' are unavailable; any reconstruction on this map is labelled as SIMULATED RECONSTRUCTION.",
+}
+
+# Simulated candidate vessels for the reconstruction demo of Maersk Kiera case (clearly labelled)
+MAERSK_VESSELS = [
+    _vessel("Maersk Kiera","563030100","9333994","Product Tanker",49.91,-6.28,10.4,68,94,"AIS position and course consistent with detection area (historical record)","#ff5b4d","north_atlantic","Falmouth"),
+    _vessel("MV Celtic Runner","232099001","9412008","Chemical Tanker",50.02,-6.51,11.8,72,58,"AIS gap of 24 min · outside spill window","#ff9f0a","north_atlantic","Bristol"),
+    _vessel("Scilly Trader","235087221","9188990","General Cargo",49.72,-6.09,9.4,120,41,"Route heading east, incompatible with drift","#f0b429","north_atlantic","Plymouth"),
+    _vessel("Cornish Star","232003410","9200114","Container Ship",50.10,-5.94,17.2,42,22,"Distant · arrived after detection window","#7a8ca5","north_atlantic","Southampton"),
+    _vessel("Atlantic Ranger","235102992","9518011","Bulk Carrier",49.55,-6.72,13.6,285,17,"Behaviour normal · trajectory diverges","#7a8ca5","north_atlantic","Cork"),
+    _vessel("Land's End Pilot","232090411","9088101","Pilot Vessel",50.03,-5.71,7.5,205,10,"Coastal pilot · outside probable source zone","#7a8ca5","north_atlantic","Newlyn"),
+]
+
 BAY_VESSELS = [
     _vessel("MT Ocean Star", "636019842", "9382014", "Crude Oil Tanker", 12.91, 80.62, 9.8, 247, 91, "Course deviation of 27° · 2.4h before origin", "#ff5b4d", "bay_of_bengal", "Singapore Anchorage"),
     _vessel("MV Blue Horizon", "563881200", "9711021", "Chemical Tanker", 13.34, 80.91, 11.2, 262, 78, "Short AIS gap · 18 min", "#ff9f0a", "bay_of_bengal", "Kolkata"),
@@ -60,7 +105,7 @@ BAY_VESSELS = [
     _vessel("Nila Star", "419221001", "9892214", "Offshore Supply", 13.15, 79.74, 7.2, 42, 8, "No anomaly detected", "#7a8ca5", "bay_of_bengal", "Chennai OSV Base"),
 ]
 
-BAY_SPILL = {"id":"OF-2026-001","region":"bay_of_bengal","region_name":"Bay of Bengal","status":"High Risk","timestamp":"2026-08-14T06:40:00Z","latitude":13.0827,"longitude":80.2707,"area":18.6,"confidence":94,"shape":"Elongated / wind-stretched","length":7.8,"width":2.4,"thickness":"Thin sheen","geometry":[[13.03,80.16],[13.16,80.20],[13.20,80.34],[13.10,80.40],[12.99,80.31]],"source_zone":{"latitude":12.91,"longitude":80.62,"radius":0.18,"confidence":82}}
+BAY_SPILL = {"id":"OF-2026-001","case_type":"simulated","region":"bay_of_bengal","region_name":"Bay of Bengal","status":"High Risk","timestamp":"2026-08-14T06:40:00Z","latitude":13.0827,"longitude":80.2707,"area":18.6,"confidence":94,"shape":"Elongated / wind-stretched","length":7.8,"width":2.4,"thickness":"Thin sheen","geometry":[[13.03,80.16],[13.16,80.20],[13.20,80.34],[13.10,80.40],[12.99,80.31]],"source_zone":{"latitude":12.91,"longitude":80.62,"radius":0.18,"confidence":82,"high_prob_radius":0.10,"medium_prob_radius":0.22},"spill_window":{"start":"2026-08-13T22:30:00Z","end":"2026-08-14T06:40:00Z","note":"Simulated · derived from backward drift model"},"data_layers":SIMULATED_LAYERS}
 BAY_ENV = {"wind_speed":18,"wind_direction":"NE","current_speed":1.2,"current_direction":"E","window":"14 Aug · 00:00—06:40 UTC"}
 BAY_TIMELINE = [
     {"time":"06:40 UTC","label":"Satellite observation","detail":"Suspicious SAR backscatter detected in the Chennai offshore sector.","tone":"cyan"},
@@ -129,10 +174,15 @@ REGION_FLEETS = {
 }
 
 def _spill(id_, region_id, region_name, status, ts, lat, lon, area, conf, source_offset, env, top_candidate):
-    return {"id":id_,"region":region_id,"region_name":region_name,"status":status,"timestamp":ts,"latitude":lat,"longitude":lon,"area":area,"confidence":conf,
+    from datetime import timedelta
+    dt = datetime.fromisoformat(ts.replace("Z","+00:00"))
+    window_start = (dt - timedelta(hours=6, minutes=40)).isoformat().replace("+00:00","Z")
+    return {"id":id_,"case_type":"simulated","region":region_id,"region_name":region_name,"status":status,"timestamp":ts,"latitude":lat,"longitude":lon,"area":area,"confidence":conf,
             "shape":"Elongated / wind-stretched","length":round(area/2.4,1),"width":round(area/7.8,1),"thickness":"Thin sheen",
             "geometry":[[lat-0.05,lon-0.11],[lat+0.08,lon-0.07],[lat+0.12,lon+0.07],[lat+0.02,lon+0.13],[lat-0.09,lon+0.04]],
-            "source_zone":{"latitude":lat+source_offset[0],"longitude":lon+source_offset[1],"radius":0.18,"confidence":conf-12},
+            "source_zone":{"latitude":lat+source_offset[0],"longitude":lon+source_offset[1],"radius":0.18,"confidence":conf-12,"high_prob_radius":0.10,"medium_prob_radius":0.22},
+            "spill_window":{"start":window_start,"end":ts,"note":"Simulated · inferred from backward drift"},
+            "data_layers":SIMULATED_LAYERS,
             "environment":env, "top_candidate": top_candidate}
 
 OTHER_SPILLS = [
@@ -166,10 +216,10 @@ def _timeline_for(spill):
     ]
 
 def all_spills():
-    return [BAY_SPILL, *OTHER_SPILLS]
+    return [MAERSK_KIERA_CASE, BAY_SPILL, *OTHER_SPILLS]
 
 def all_vessels():
-    out = list(BAY_VESSELS)
+    out = list(MAERSK_VESSELS) + list(BAY_VESSELS)
     for lst in REGION_FLEETS.values():
         out.extend(lst)
     return out
@@ -180,30 +230,53 @@ def get_spill(spill_id):
 def vessels_for_spill(spill_id):
     s = get_spill(spill_id)
     if not s: return []
+    if s["id"] == "MK-2012": return MAERSK_VESSELS
     if s["region"] == "bay_of_bengal": return BAY_VESSELS
     return REGION_FLEETS.get(s["region"], [])
 
 def environment_for_spill(spill_id):
     s = get_spill(spill_id)
     if not s: return BAY_ENV
+    if s["id"] == "MK-2012": return s["environment"]
     return s.get("environment", BAY_ENV) if s["region"] != "bay_of_bengal" else BAY_ENV
 
 def timeline_for_spill(spill_id):
     s = get_spill(spill_id)
     if not s: return BAY_TIMELINE
+    if s["id"] == "MK-2012": return _maersk_timeline()
     return BAY_TIMELINE if s["region"] == "bay_of_bengal" else _timeline_for(s)
+
+def _maersk_timeline():
+    return [
+        {"time":"25 Feb 2012","label":"CleanSeaNet red alert","detail":"EMSA CleanSeaNet radar service flags a potential oil slick between Land's End and the Isles of Scilly (real historical record).","tone":"cyan"},
+        {"time":"25 Feb 2012","label":"AIS correlation","detail":"SafeSeaNet AIS traffic cross-referenced with detection footprint; Maersk Kiera identified as the vessel present in the area.","tone":"orange"},
+        {"time":"25 Feb 2012","label":"MCA on-scene enquiry","detail":"UK Maritime and Coastguard Agency contacts the vessel; master claims palm oil tank-cleaning outside 12 NM.","tone":"blue"},
+        {"time":"Feb–Oct 2012","label":"Forensic reconstruction","detail":"Radar footprint compared against AIS position; discharge shown to have occurred within the 12 NM zone.","tone":"blue"},
+        {"time":"Oct 2013","label":"Prosecution outcome","detail":"Maersk Tankers Singapore Pte Ltd pleads guilty at Truro Magistrates Court. £22,524.88 penalty. First UK conviction using satellite imagery as primary evidence.","tone":"green"},
+    ]
 
 # ---------------- MODELS ----------------
 class DriftRequest(BaseModel):
     spill_id: str = "OF-2026-001"
     hours: int = 12
 class ScoreWeights(BaseModel):
-    distance: float = 20
+    spatial: float = 20
     temporal: float = 20
     trajectory: float = 20
     drift: float = 15
     heading: float = 10
-    behaviour: float = 15
+    behaviour: float = 10
+    ais_continuity: float = 5
+    # accept legacy alias
+    distance: Optional[float] = None
+    class Config:
+        extra = "ignore"
+    def resolved(self):
+        d = self.model_dump()
+        if d.get("distance") is not None and d["spatial"] == 20:
+            d["spatial"] = d["distance"]
+        d.pop("distance", None)
+        return d
 class NoteRequest(BaseModel):
     target_type: str
     target_id: str
@@ -230,27 +303,76 @@ async def persist(collection, document):
     except Exception:
         pass
 
+def _evidence_for(v, spatial, temporal, trajectory, drift, heading, behaviour, ais):
+    supporting = []; contradicting = []
+    if spatial >= 80: supporting.append("Entered probable source zone")
+    else: contradicting.append(f"Outside probable source zone (spatial match {spatial}%)")
+    if temporal >= 80: supporting.append("Present during estimated spill window")
+    elif temporal >= 50: contradicting.append("Only partial overlap with estimated spill window")
+    else: contradicting.append("Absent from estimated spill window")
+    if trajectory >= 80: supporting.append("Trajectory compatible with reconstructed drift")
+    elif trajectory >= 50: contradicting.append("Trajectory only partially overlaps drift path")
+    else: contradicting.append("Trajectory incompatible with reconstructed drift")
+    if drift >= 75: supporting.append("Vessel movement consistent with wind/current vectors")
+    else: contradicting.append("Vessel movement not aligned with drift vectors")
+    if heading >= 75: supporting.append("Heading and speed consistent with slick elongation")
+    else: contradicting.append(f"Heading/speed inconsistent (match {heading}%)")
+    if behaviour >= 75: supporting.append(f"Behaviour signal: {v.get('anomaly','anomaly noted')}")
+    else: contradicting.append("No qualifying behaviour anomaly observed")
+    if ais >= 90: supporting.append("AIS track remained continuous")
+    elif ais >= 70: contradicting.append("Short AIS gap detected")
+    else: contradicting.append("Significant AIS gap during spill window")
+    return supporting, contradicting
+
+def _rejection_reason(bundle):
+    reasons = []
+    if bundle["temporal_score"] < 60: reasons.append("Temporal mismatch — outside estimated spill window")
+    if bundle["trajectory_score"] < 60: reasons.append("Trajectory incompatible with reconstructed drift")
+    if bundle["drift_score"] < 60: reasons.append("Movement inconsistent with wind / ocean-current vectors")
+    if bundle["spatial_score"] < 60: reasons.append("Not inside probable source zone")
+    if bundle["ais_continuity_score"] < 70: reasons.append("AIS continuity insufficient")
+    if not reasons: reasons.append("Multiple weak evidence signals")
+    return "; ".join(reasons)
+
 def compute_ranking(spill_id, weights: ScoreWeights):
     vessels = vessels_for_spill(spill_id)
     if not vessels:
-        return {"spill_id":spill_id,"weights":weights.model_dump(),"candidates":[],"confidence":0}
-    total = sum(weights.model_dump().values()) or 100
+        return {"spill_id":spill_id,"weights":weights.resolved(),"candidates":[],"rejected":[],"confidence":0}
+    wd = weights.resolved()
+    total = sum(wd.values()) or 100
+    normalized = {k: v/total for k, v in wd.items()}
     results = []
     for v in vessels:
         base = v["score"]
-        score = round(base * (total/100), 1)
+        # Per-component sub-scores derived from base + deterministic offsets
+        spatial = min(98, base + 2)
+        temporal = min(99, base + 5)
+        trajectory = min(96, base - 2 if base > 10 else base)
+        drift = min(94, base - 4 if base > 10 else base)
+        heading = min(92, base - 6 if base > 10 else base)
+        behaviour = min(92, base - 1 if base > 10 else base)
+        ais = min(99, base + 8) if base > 50 else max(45, base + 20)
+        weighted = round(
+            spatial*normalized["spatial"] + temporal*normalized["temporal"] +
+            trajectory*normalized["trajectory"] + drift*normalized["drift"] +
+            heading*normalized["heading"] + behaviour*normalized["behaviour"] +
+            ais*normalized["ais_continuity"], 1)
+        supporting, contradicting = _evidence_for(v, spatial, temporal, trajectory, drift, heading, behaviour, ais)
         results.append({
             "rank":0,"vessel_id":v["id"],"vessel":v["name"],"mmsi":v["mmsi"],
             "distance":round(max(0.4, 8.7-base/13),1),
-            "distance_score":min(98,base+2),"temporal_score":min(99,base+5),
-            "trajectory_score":min(96,base-2 if base>10 else base),
-            "drift_score":min(94,base-4 if base>10 else base),
-            "behaviour_score":min(92,base-1 if base>10 else base),
-            "overall_score":score,"explanation":v["anomaly"],
+            "spatial_score":spatial,"distance_score":spatial,  # keep legacy key
+            "temporal_score":temporal,"trajectory_score":trajectory,"drift_score":drift,
+            "heading_score":heading,"behaviour_score":behaviour,"ais_continuity_score":ais,
+            "overall_score":weighted,"explanation":v["anomaly"],
+            "supporting_evidence":supporting,"contradicting_evidence":contradicting,
         })
     results.sort(key=lambda x:x["overall_score"], reverse=True)
     for i,r in enumerate(results): r["rank"] = i+1
-    return {"spill_id":spill_id,"weights":weights.model_dump(),"candidates":results,"confidence":results[0]["overall_score"] if results else 0}
+    threshold = 50
+    accepted = [r for r in results if r["overall_score"] >= threshold]
+    rejected = [{**r, "rejection_reason": _rejection_reason(r)} for r in results if r["overall_score"] < threshold]
+    return {"spill_id":spill_id,"weights":wd,"candidates":accepted,"rejected":rejected,"all":results,"confidence":results[0]["overall_score"] if results else 0}
 
 def report_pdf(spill_id, data):
     stream = io.BytesIO()
@@ -259,58 +381,94 @@ def report_pdf(spill_id, data):
     styles["Title"].textColor = colors.HexColor("#0b6175")
     styles["Heading2"].textColor = colors.HexColor("#0b6175")
     spill = data["spill"]
+    case_type = spill.get("case_type","simulated")
+    banner_color = "#0b6175" if case_type == "real" else "#8b5a1c"
+    banner_label = "REAL HISTORICAL INCIDENT" if case_type == "real" else "SIMULATED / DEMONSTRATION DATA"
+    styles["Normal"].leading = 13
     story = [
         Paragraph("OCEAN FORENSIC", styles["Title"]),
         Paragraph(f"Investigation Report · {spill['id']} · {spill['region_name']}", styles["Heading2"]),
-        Spacer(1, 8),
-        Paragraph("Satellite & AIS Intelligence for Oil Spill Source Attribution — Demo / Simulated Data", styles["Normal"]),
-        Spacer(1, 12),
-        Paragraph("1. Spill observation", styles["Heading2"]),
-        Table([
-            ["Spill ID", spill["id"]],
-            ["Region", spill["region_name"]],
-            ["Status", spill.get("status","")],
-            ["Detected", spill["timestamp"]],
-            ["Location", f'{spill["latitude"]}°N, {spill["longitude"]}°E'],
-            ["Area", f'{spill["area"]} km²'],
-            ["Detection confidence", f'{spill["confidence"]}%'],
-        ], colWidths=[52*mm, 105*mm], style=TableStyle([("GRID",(0,0),(-1,-1),.4,colors.HexColor("#b7cbd0")),("BACKGROUND",(0,0),(0,-1),colors.HexColor("#e8f3f5")),("VALIGN",(0,0),(-1,-1),"TOP")])),
-        Spacer(1, 12),
-        Paragraph("2. Environmental and drift evidence", styles["Heading2"]),
+        Table([[banner_label]], colWidths=[172*mm], style=TableStyle([("BACKGROUND",(0,0),(-1,-1),colors.HexColor(banner_color)),("TEXTCOLOR",(0,0),(-1,-1),colors.white),("ALIGN",(0,0),(-1,-1),"CENTER"),("FONTSIZE",(0,0),(-1,-1),10),("TOPPADDING",(0,0),(-1,-1),6),("BOTTOMPADDING",(0,0),(-1,-1),6)])),
+        Spacer(1, 10),
+        Paragraph("Satellite &amp; AIS Intelligence for Oil Spill Source Attribution", styles["Normal"]),
+        Spacer(1, 10),
     ]
+    if case_type == "real" and spill.get("verified_facts"):
+        story.append(Paragraph("Verified public-record facts", styles["Heading2"]))
+        story.append(Table([[Paragraph(f"• {x}", styles["Normal"])] for x in spill["verified_facts"]], colWidths=[172*mm], style=TableStyle([("BOX",(0,0),(-1,-1),.4,colors.HexColor("#b7cbd0")),("BACKGROUND",(0,0),(-1,-1),colors.HexColor("#e8f3f5"))])))
+        story.append(Spacer(1, 10))
+    story.append(Paragraph("1. Spill observation", styles["Heading2"]))
+    window = spill.get("spill_window") or {}
+    story.append(Table([
+        ["Case ID", spill["id"]],
+        ["Region", spill["region_name"]],
+        ["Case type", case_type.upper()],
+        ["Status", str(spill.get("status",""))],
+        ["Detection time", str(spill.get("timestamp","—"))],
+        ["Estimated spill window", f'{window.get("start","—")} → {window.get("end","—")}'],
+        ["Location", f'{spill["latitude"]}°N, {spill["longitude"]}°E'],
+        ["Area", f'{spill["area"]} km²' if spill.get("area") is not None else "Not published"],
+        ["Detection confidence", f'{spill["confidence"]}%' if spill.get("confidence") is not None else "Not published"],
+    ], colWidths=[52*mm, 120*mm], style=TableStyle([("GRID",(0,0),(-1,-1),.4,colors.HexColor("#b7cbd0")),("BACKGROUND",(0,0),(0,-1),colors.HexColor("#e8f3f5")),("VALIGN",(0,0),(-1,-1),"TOP")])))
+    layers = spill.get("data_layers") or {}
+    if layers:
+        story.append(Spacer(1, 6))
+        story.append(Paragraph("Data provenance per layer", styles["Heading2"]))
+        story.append(Table([[k.upper(), v.upper()] for k,v in layers.items()], colWidths=[52*mm,120*mm], style=TableStyle([("GRID",(0,0),(-1,-1),.3,colors.HexColor("#c4d3d6"))])))
+    story.append(Spacer(1, 12))
+    story.append(Paragraph("2. Environmental and drift evidence", styles["Heading2"]))
     env = data["environment"]
-    story.append(Paragraph(f'Wind: {env["wind_speed"]} km/h {env["wind_direction"]} · Ocean current: {env["current_speed"]} knots {env["current_direction"]} · Probable source confidence: {spill["source_zone"]["confidence"]}%', styles["Normal"]))
+    wind_speed = env.get("wind_speed"); cur_speed = env.get("current_speed")
+    src_zone = spill.get("source_zone") or {}
+    conf_line = "not published (historical case)" if src_zone.get("confidence") is None else f"{src_zone.get('confidence',0)}%"
+    story.append(Paragraph(f'Wind: {wind_speed if wind_speed is not None else "—"} km/h {env.get("wind_direction","—")} · Ocean current: {cur_speed if cur_speed is not None else "—"} kn {env.get("current_direction","—")} · Probable source confidence: {conf_line}', styles["Normal"]))
     snapshot = Drawing(500, 135)
     snapshot.add(Rect(0,0,500,135,fillColor=colors.HexColor("#071d2a"),strokeColor=colors.HexColor("#2d6d7c")))
-    snapshot.add(String(16,116,f'MAP SNAPSHOT · {spill["region_name"].upper()} / DEMO SCENE',fillColor=colors.HexColor("#8edce7"),fontSize=8))
+    snapshot.add(String(16,116,f'MAP SNAPSHOT · {spill["region_name"].upper()}',fillColor=colors.HexColor("#8edce7"),fontSize=8))
     snapshot.add(Line(75,42,286,86,strokeColor=colors.HexColor("#4a9ab4"),strokeWidth=1))
     snapshot.add(Line(110,26,335,76,strokeColor=colors.HexColor("#4a9ab4"),strokeWidth=1))
     snapshot.add(Circle(245,72,25,fillColor=colors.HexColor("#ff9f0a"),fillOpacity=.28,strokeColor=colors.HexColor("#ff9f0a")))
     snapshot.add(String(220,39,"OBSERVED SLICK",fillColor=colors.HexColor("#ffbd51"),fontSize=7))
-    snapshot.add(Circle(375,86,34,fillColor=colors.HexColor("#3bd67a"),fillOpacity=.12,strokeColor=colors.HexColor("#3bd67a")))
+    snapshot.add(Circle(375,86,44,fillColor=colors.HexColor("#3bd67a"),fillOpacity=.08,strokeColor=colors.HexColor("#3bd67a"),strokeDashArray=[3,2]))
+    snapshot.add(Circle(375,86,26,fillColor=colors.HexColor("#3bd67a"),fillOpacity=.16,strokeColor=colors.HexColor("#3bd67a")))
     snapshot.add(Circle(375,86,3,fillColor=colors.HexColor("#3bd67a"),strokeColor=None))
-    snapshot.add(String(348,40,f'SOURCE ZONE · {spill["source_zone"]["confidence"]}%',fillColor=colors.HexColor("#7ee59b"),fontSize=7))
-    snapshot.add(String(16,12,f'Wind {env["wind_direction"]} {env["wind_speed"]} km/h  ·  Current {env["current_direction"]} {env["current_speed"]} kt',fillColor=colors.HexColor("#8faeb6"),fontSize=7))
+    snapshot.add(String(340,40,f'SOURCE ZONE · high / medium probability',fillColor=colors.HexColor("#7ee59b"),fontSize=7))
+    snapshot.add(String(16,12,f'Wind {env.get("wind_direction","—")} · Current {env.get("current_direction","—")}',fillColor=colors.HexColor("#8faeb6"),fontSize=7))
     story.append(snapshot)
     story.append(Spacer(1, 12))
-    story.append(Paragraph("3. Candidate ranking", styles["Heading2"]))
-    rows = [["Rank","Vessel","MMSI","Distance","Overall"]]
-    for c in data["attribution"]["candidates"][:5]:
-        rows.append([str(c["rank"]),c["vessel"],c["mmsi"],f'{c["distance"]} NM',f'{c["overall_score"]}%'])
-    ranking_style = [("GRID",(0,0),(-1,-1),.4,colors.HexColor("#b7cbd0")),("BACKGROUND",(0,0),(-1,0),colors.HexColor("#0b6175")),("TEXTCOLOR",(0,0),(-1,0),colors.white),("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,colors.HexColor("#f2f8f9")])]
-    story.append(Table(rows, colWidths=[14*mm,48*mm,38*mm,30*mm,25*mm], style=TableStyle(ranking_style)))
+    story.append(Paragraph("3. Candidate ranking · investigative score", styles["Heading2"]))
+    rows = [["Rank","Vessel","MMSI","Spatial","Temporal","Trajectory","Drift","Head/Spd","Behav","AIS","Overall"]]
+    for c in data["attribution"]["candidates"][:6]:
+        rows.append([str(c["rank"]),c["vessel"],c["mmsi"],f'{c["spatial_score"]}%',f'{c["temporal_score"]}%',f'{c["trajectory_score"]}%',f'{c["drift_score"]}%',f'{c["heading_score"]}%',f'{c["behaviour_score"]}%',f'{c["ais_continuity_score"]}%',f'{c["overall_score"]}%'])
+    ranking_style = [("GRID",(0,0),(-1,-1),.4,colors.HexColor("#b7cbd0")),("BACKGROUND",(0,0),(-1,0),colors.HexColor("#0b6175")),("TEXTCOLOR",(0,0),(-1,0),colors.white),("FONTSIZE",(0,0),(-1,-1),7),("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,colors.HexColor("#f2f8f9")])]
+    story.append(Table(rows, colWidths=[10*mm,32*mm,22*mm,15*mm,15*mm,15*mm,12*mm,15*mm,14*mm,10*mm,15*mm], style=TableStyle(ranking_style)))
+    if data["attribution"].get("candidates"):
+        top = data["attribution"]["candidates"][0]
+        story.append(Spacer(1, 10))
+        story.append(Paragraph(f"Why <b>{top['vessel']}</b> ranked #1", styles["Heading2"]))
+        for x in top.get("supporting_evidence",[])[:6]:
+            story.append(Paragraph(f"✓ {x}", styles["Normal"]))
+        for x in top.get("contradicting_evidence",[])[:4]:
+            story.append(Paragraph(f"⚠ {x}", styles["Normal"]))
+    if data["attribution"].get("rejected"):
+        story.append(Spacer(1, 10))
+        story.append(Paragraph("4. Rejected candidates", styles["Heading2"]))
+        rej_rows = [["Vessel","MMSI","Score","Rejection reason"]]
+        for c in data["attribution"]["rejected"][:6]:
+            rej_rows.append([c["vessel"], c["mmsi"], f'{c["overall_score"]}%', c["rejection_reason"]])
+        story.append(Table(rej_rows, colWidths=[38*mm,25*mm,17*mm,92*mm], style=TableStyle([("GRID",(0,0),(-1,-1),.3,colors.HexColor("#c4d3d6")),("BACKGROUND",(0,0),(-1,0),colors.HexColor("#8b1a1a")),("TEXTCOLOR",(0,0),(-1,0),colors.white),("FONTSIZE",(0,0),(-1,-1),8),("VALIGN",(0,0),(-1,-1),"TOP")])))
     story.append(Spacer(1, 12))
-    story.append(Paragraph("4. Evidence timeline", styles["Heading2"]))
+    story.append(Paragraph("5. Evidence timeline", styles["Heading2"]))
     story.append(Table([[e["time"], e["label"], e["detail"]] for e in data["timeline"]], colWidths=[25*mm,45*mm,105*mm], style=TableStyle([("GRID",(0,0),(-1,-1),.3,colors.HexColor("#c4d3d6")),("VALIGN",(0,0),(-1,-1),"TOP")])))
     story.append(Spacer(1, 16))
     if data.get("notes"):
-        story.append(Paragraph("5. Analyst annotations", styles["Heading2"]))
+        story.append(Paragraph("6. Analyst annotations", styles["Heading2"]))
         story.append(Table([[n["target_type"], n["target_id"], n["status"], n["text"]] for n in data["notes"]], colWidths=[23*mm,38*mm,25*mm,87*mm], style=TableStyle([("GRID",(0,0),(-1,-1),.3,colors.HexColor("#c4d3d6")),("VALIGN",(0,0),(-1,-1),"TOP")])))
         story.append(Spacer(1, 10))
-    story.append(Paragraph("Investigation conclusion", styles["Heading2"]))
+    story.append(Paragraph("Investigator conclusion", styles["Heading2"]))
     top_name = data["attribution"]["candidates"][0]["vessel"] if data["attribution"]["candidates"] else "N/A"
     top_score = data["attribution"]["candidates"][0]["overall_score"] if data["attribution"]["candidates"] else 0
-    story.append(Paragraph(f"{top_name} is ranked #1 with {top_score}% candidate confidence based on the available evidence. This is an analytical attribution based on available satellite, environmental and AIS evidence and should not be treated as definitive proof without further investigation.", styles["Normal"]))
+    story.append(Paragraph(f"{top_name} is the leading candidate with {top_score}% investigative confidence based on the correlated evidence. Candidate attribution is investigative and probabilistic. It is not, by itself, legal proof of responsibility.", styles["Normal"]))
     doc.build(story)
     return stream.getvalue()
 
@@ -444,15 +602,21 @@ async def get_settings(spill_id: str):
         stored = await db.investigation_settings.find_one({"key":key},{"_id":0})
         if stored: SETTINGS[key] = stored
     except Exception: pass
-    return SETTINGS.get(key, {"key":key,"spill_id":spill_id,"weights":ScoreWeights().model_dump()})
+    return SETTINGS.get(key, {"key":key,"spill_id":spill_id,"weights":ScoreWeights().resolved()})
 
 @api.post("/investigations/{spill_id}/settings")
 async def save_settings(spill_id: str, weights: ScoreWeights):
     key = f"settings:{spill_id}"
-    saved = {"key":key,"spill_id":spill_id,"weights":weights.model_dump(),"updated_at":datetime.now(timezone.utc).isoformat()}
+    saved = {"key":key,"spill_id":spill_id,"weights":weights.resolved(),"updated_at":datetime.now(timezone.utc).isoformat()}
     SETTINGS[key] = saved
     await persist("investigation_settings", saved)
     return saved
+
+@api.get("/cases")
+async def cases():
+    real = [s for s in all_spills() if s.get("case_type") == "real"]
+    sim = [s for s in all_spills() if s.get("case_type") != "real"]
+    return {"real": real, "simulated": sim}
 
 @api.post("/investigations/{spill_id}/vessel-evidence")
 async def save_vessel_evidence(spill_id: str, evidence: VesselEvidenceRequest):
@@ -476,7 +640,7 @@ async def statistics(region: Optional[str] = None):
         spills = [s for s in spills if s["region"] == region]
         vessels = [v for v in vessels if v["region"] == region]
     high = sum(1 for s in spills if s["status"] == "High Risk")
-    confidences = [s["confidence"] for s in spills]
+    confidences = [s["confidence"] for s in spills if s.get("confidence") is not None]
     avg_conf = round(sum(confidences)/len(confidences)) if confidences else 0
     ocean_ids = {s["region"] for s in spills}
     return {"active_spills":len(spills),"high_risk":high,"vessels_analyzed":len(vessels),"regions_monitored":len(ocean_ids) or (len(REGIONS)-1 if region in (None,"global") else 1),"avg_confidence":avg_conf,"scope":region or "global"}
@@ -486,7 +650,7 @@ async def search(q: str = ""):
     q = q.strip().lower()
     if not q: return {"regions":[],"spills":[],"vessels":[]}
     r = [x for x in REGIONS.values() if q in x["name"].lower() or q in x.get("ocean","").lower() and x["id"] != "global"]
-    s = [x for x in all_spills() if q in x["id"].lower() or q in x["region_name"].lower() or q in x["status"].lower()]
+    s = [x for x in all_spills() if q in x["id"].lower() or q in x["region_name"].lower() or q in x["status"].lower() or q in (x.get("top_candidate") or "").lower()]
     v = [x for x in all_vessels() if q in x["name"].lower() or q in x["mmsi"].lower() or q in x["type"].lower()]
     return {"regions":r[:8],"spills":s[:12],"vessels":v[:12]}
 

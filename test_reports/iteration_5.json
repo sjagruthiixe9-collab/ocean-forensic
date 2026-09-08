@@ -1,0 +1,42 @@
+{
+  "summary": "Backend-only tests for Ocean Forensic 7-component investigative scoring engine + MAERSK KIERA (MK-2012) real historical case. 13/13 pytest tests pass covering /api/cases (real+simulated split), /api/spills (9 total incl. MK-2012), /api/investigation/MK-2012 (case_type=real, 8 verified_facts, data_layers sar/ais=real & wind/current=simulated, spill_window start+end, 5-event timeline, top candidate Maersk Kiera with supporting+contradicting evidence, 5 rejected candidates each with rejection_reason, all 7 score fields on every candidate), /api/reports/MK-2012/pdf (200 application/pdf), 7-component ScoreWeights persistence, legacy 'distance' alias normalization to 'spatial', and regressions: OF-2026-001 Bay of Bengal (case_type=simulated, MT Ocean Star #1, 6 events with 06:40 UTC), /api/statistics (active_spills=9), login admin@oceanforensic.ai/Ocean@123, and /api/search?q=maersk returns both MK-2012 spill and Maersk Kiera vessel. Found & fixed 2 bugs during testing.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "/api/statistics", "issue": "500 Internal Server Error: MAERSK_KIERA_CASE has confidence=None (unpublished historical value); sum(confidences) crashed with TypeError int+NoneType. FIXED by filtering None values before averaging.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "/api/search", "issue": "Search for 'maersk' did not surface MK-2012 spill because region_name is 'Celtic Sea · UK EEZ' and id is 'MK-2012' (no 'maersk' token). FIXED by additionally matching against spill.top_candidate field."},
+      {"endpoint": "/api/search", "issue": "Pre-existing precedence bug from iteration_4 still present: `q in name or q in ocean and x['id'] != 'global'` — AND binds tighter than OR so global exclusion only guards ocean matches. Not blocking."},
+      {"endpoint": "/api/statistics", "issue": "regions_monitored `or (len(REGIONS)-1 …)` fallback masks empty-filter result (pre-existing from iteration_4)."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_forensic_upgrade.py",
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Fixes for /api/statistics (None-safe confidence average) and /api/search (top_candidate match) already applied — verify these are intended before shipping.",
+    "Consider addressing pre-existing /api/search precedence bug with parentheses.",
+    "Consider persisting SETTINGS/NOTES only to MongoDB (in-memory dicts risk data loss on restart)."
+  ],
+  "critical_code_review_comments": [
+    "server.py grew to 689 lines with MK-2012 additions — approaching the 700-line guideline; recommend extracting MAERSK_KIERA_CASE, MAERSK_VESSELS, BAY_* and REGION_FLEETS into a /app/backend/data/ module.",
+    "ScoreWeights.resolved() legacy alias only triggers when spatial == default 20; if a caller sends both distance and a non-default spatial, distance is silently ignored — acceptable but should be documented.",
+    "compute_ranking recomputes on every investigation GET; consider memoizing per (spill_id, weights) at demo scale.",
+    "MK-2012 uses status='Prosecuted (conviction 2013)' which excludes it from statistics.high_risk count — expected behaviour but worth an explicit note.",
+    "MK-2012 confidence, area, length, width are None — good honesty (real historical case) but every consumer of these must be None-safe. /api/statistics was not — now fixed."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_forensic_upgrade.py",
+    "/app/backend/server.py"
+  ],
+  "success_rate": {"backend": "100% (13/13 after fixes)", "frontend": "not tested (backend-only request)"},
+  "test_credentials": "admin@oceanforensic.ai / Ocean@123 (verified via /api/auth/login)",
+  "seed_data_creation": "POST /api/investigations/MK-2012/settings and /api/investigations/OF-2026-002/settings created settings docs in Mongo.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All 7-component scoring + Maersk Kiera real case backend paths pass. Two small fixes applied by testing agent in server.py: (1) statistics avg_confidence None-safe filter, (2) search matches top_candidate. Regression suite is /app/backend/tests/test_forensic_upgrade.py — invoke with REACT_APP_BACKEND_URL loaded from frontend/.env (test file auto-loads). Previous iteration_4 tests (/app/backend/tests/backend_test.py) also still valid.",
+  "rca of the issue": "MK-2012 was added with several None fields (confidence, area, length, width) reflecting the honest historical record. /api/statistics naively summed confidence values -> TypeError on int+None. Fix: filter None before sum/average. Reproduction: GET {BASE}/api/statistics -> 500 before fix, 200 after."
+}

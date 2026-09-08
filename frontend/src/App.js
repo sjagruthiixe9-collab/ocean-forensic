@@ -8,15 +8,16 @@ const API=`${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const nav=[
   ['dashboard','Global monitoring',Globe],
+  ['cases','Investigation cases',ShieldCheck],
   ['detection','Spill detection',Radio],
   ['drift','Drift reconstruction',Waves],
   ['vessels','AIS vessels',Ship],
-  ['attribution','Source attribution',ShieldCheck],
+  ['attribution','Source attribution',Gauge],
   ['timeline','Evidence timeline',Zap],
   ['reports','Investigation reports',Download],
   ['settings','Settings',Settings]
 ];
-const pageNames={dashboard:'Global maritime monitoring',detection:'Spill detection',drift:'Drift reconstruction',vessels:'AIS vessels',attribution:'Source attribution',timeline:'Evidence timeline',reports:'Investigation reports',settings:'Settings'};
+const pageNames={dashboard:'Global maritime monitoring',cases:'Investigation cases',detection:'Spill detection',drift:'Drift reconstruction',vessels:'AIS vessels',attribution:'Source attribution',timeline:'Evidence timeline',reports:'Investigation reports',settings:'Settings'};
 const chartData=[{t:'00:00',speed:10,dist:14},{t:'02:00',speed:11,dist:11},{t:'04:00',speed:9,dist:8},{t:'06:00',speed:6,dist:5},{t:'08:00',speed:12,dist:3},{t:'10:00',speed:10,dist:2}];
 
 const STATUS_TONE = { "High Risk":"orange", "Under Investigation":"cyan", "Monitoring":"green" };
@@ -166,7 +167,7 @@ function MapPanel({vessels, spill, region, compact=false}){
     {layers.wind && <><div className="vector wind-v one">↗</div><div className="vector wind-v two">↗</div><div className="vector current-v">➜</div>
       <div className="wind-legend"><Wind size={13}/> WIND {spill?.environment?.wind_speed||18} KM/H {spill?.environment?.wind_direction||'NE'}<br/><Waves size={13}/> CURRENT {spill?.environment?.current_speed||1.2} KT {spill?.environment?.current_direction||'E'}</div></>}
     {layers.slick && <div className="slick" data-testid="spill-polygon"><span>SLICK · {spill?.area||18.6} KM²</span></div>}
-    {layers.source && <div className="source-zone"><i/><span>PROBABLE SOURCE ZONE<br/><b>{spill?.source_zone?.confidence||82}% confidence</b></span></div>}
+    {layers.source && <div className="source-zone" data-testid="source-zone-viz"><i/><i className="medium-ring"/><span>PROBABLE SOURCE ZONE<br/><b>{spill?.source_zone?.confidence ? `${spill.source_zone.confidence}% confidence` : 'Historical record'}</b><small>high · medium probability</small></span></div>}
     {vessels && vessels.slice(0,7).map((v,i)=><div key={v.id} className={`vessel-dot ${i===0?'priority':''}`} style={{left:`${28+(i*9)%57}%`,top:`${58-(i*5)%34}%`}} title={v.name}><Ship size={13}/></div>)}
     <div className="map-toolbar">
       <button data-testid="map-layer-button" onClick={()=>setLayers(x=>({...x,tracks:!x.tracks}))}><Layers size={14}/> Tracks</button>
@@ -273,12 +274,16 @@ function Workspace({auth, onLogout}){
   };
 
   const saveSettings=async(weights)=>{
-    try{ await axios.post(`${API}/investigations/${spillId}/settings`,{distance:weights[0],temporal:weights[1],trajectory:weights[2],drift:weights[3],heading:weights[4],behaviour:weights[5]});
+    try{ await axios.post(`${API}/investigations/${spillId}/settings`,{spatial:weights[0],temporal:weights[1],trajectory:weights[2],drift:weights[3],heading:weights[4],behaviour:weights[5],ais_continuity:weights[6]});
       setToast('Score weights saved'); setTimeout(()=>setToast(''),2500);
     }catch(e){ setToast('Score settings could not be saved'); }
   };
 
   const openInvestigation=(spill)=>{ setRegionId(spill.region); loadInvestigation(spill.id); setPage('detection'); };
+  const caseType = data?.spill?.case_type || 'simulated';
+  const caseBanner = caseType === 'real'
+    ? {tone:'cyan', label:'REAL HISTORICAL INCIDENT'}
+    : {tone:'orange', label:'SIMULATED / DEMONSTRATION DATA'};
 
   const currentRegion = regions.find(r=>r.id===regionId) || {name:'Global',ocean:'World'};
 
@@ -317,16 +322,17 @@ function Workspace({auth, onLogout}){
             <p>Satellite-based oil spill intelligence and vessel source attribution — demo / simulated data</p>
           </div>
           <div className="heading-actions">
-            <Badge tone="green" testid="demo-data-badge"><span className="live-dot"/> DEMO DATA</Badge>
+            <Badge tone={caseBanner.tone} testid="case-type-banner">{caseBanner.label}</Badge>
             <button className="outline-btn" data-testid="load-demo-btn" onClick={loadDemo} disabled={loading}><Play size={14}/> {loading?'LOADING…':'LOAD DEMO INVESTIGATION'}</button>
           </div>
         </div>
 
         {page==='dashboard' && <GlobalDashboard stats={stats} spills={filteredSpills} regions={regions} regionId={regionId} setRegionId={setRegionId} openInvestigation={openInvestigation} filters={filters} setFilters={setFilters} showFilters={showFilters} setShowFilters={setShowFilters}/>}
+        {page==='cases' && <CasesPage onOpen={openInvestigation}/>}
         {page==='detection' && <Detection data={data} action={action}/>}
         {page==='drift' && <Drift data={data} action={action}/>}
         {page==='vessels' && <Vessels vessels={filteredVessels} region={currentRegion} spill={data?.spill} setSelected={setSelected} filters={filters} setFilters={setFilters}/>}
-        {page==='attribution' && <Attribution ranking={ranking} vessels={vessels} selected={selected} setSelected={setSelected} notes={notes} saveNote={saveNote} spill={data?.spill}/>}
+        {page==='attribution' && <Attribution attribution={data?.attribution} vessels={vessels} selected={selected} setSelected={setSelected} notes={notes} saveNote={saveNote} spill={data?.spill}/>}
         {page==='timeline' && <Timeline data={data} notes={notes} saveNote={saveNote}/>}
         {page==='reports' && <Reports data={data} action={action} spills={filteredSpills} onOpen={openInvestigation}/>}
         {page==='settings' && <SettingsPage saveSettings={saveSettings} spillId={spillId}/>}
@@ -439,32 +445,55 @@ function GlobalDashboard({stats,spills,regions,regionId,setRegionId,openInvestig
 }
 
 function Detection({data,action}){
-  const s = data?.spill;
+  const s = data?.spill; const isReal = s?.case_type==='real';
+  const layers = s?.data_layers || {};
+  const layerLabels = [['sar','Satellite SAR'],['ais','AIS trajectories'],['wind','Wind field'],['current','Ocean current']];
   return <div className="detail-grid">
     <div>
       <div className="panel image-panel">
-        <div className="sat-image"><div className="scan-lines"/><div className="sat-slick"/><span className="image-label">DEMO SENTINEL-1 / SAR BACKSCATTER · {s?.region_name||''}</span><Badge tone="orange">DEMO DATA</Badge></div>
+        <div className={`sat-image ${isReal?'real-case':''}`}><div className="scan-lines"/><div className="sat-slick"/>
+          <span className="image-label">{isReal?`HISTORICAL SAR OBSERVATION · ${s?.region_name||''}`:`DEMO SENTINEL-1 / SAR BACKSCATTER · ${s?.region_name||''}`}</span>
+          <Badge tone={isReal?'cyan':'orange'} testid="detection-provenance-badge">{isReal?'REAL HISTORICAL DATA':'DEMO DATA'}</Badge>
+        </div>
         <div className="image-caption"><div><span className="eyebrow">SCENE PREVIEW</span><h2>Detected slick mask</h2></div><Badge tone="green">PROCESSED</Badge></div>
+        <div className="layer-provenance" data-testid="data-provenance">
+          {layerLabels.map(([k,label])=><div key={k} className={`provenance-chip ${layers[k]||'simulated'}`}><span>{label}</span><b>{(layers[k]||'simulated').toUpperCase()}</b></div>)}
+        </div>
       </div>
       <div className="panel characterization">
-        <div className="section-head"><h3>Spill characterization</h3><Badge>{s?.confidence||94}% CONFIDENCE</Badge></div>
+        <div className="section-head"><h3>Spill characterization</h3><Badge>{s?.confidence?`${s.confidence}% CONFIDENCE`:'HISTORICAL RECORD'}</Badge></div>
         <div className="detail-stat-grid">
-          <Stat label="SPILL AREA" value={`${s?.area||'—'} km²`} detail="Polygon area"/>
-          <Stat label="LENGTH × WIDTH" value={`${s?.length||'—'} × ${s?.width||'—'} km`} detail="Elongated geometry"/>
-          <Stat label="THICKNESS" value={s?.thickness||'Thin sheen'} detail="Spectral estimate"/>
+          <Stat label="SPILL AREA" value={s?.area?`${s.area} km²`:'Not published'} detail="Polygon area"/>
+          <Stat label="LENGTH × WIDTH" value={s?.length?`${s.length} × ${s.width} km`:'—'} detail="Elongated geometry"/>
+          <Stat label="THICKNESS" value={s?.thickness||'—'} detail="Spectral estimate"/>
           <Stat label="LOCATION" value={`${s?.latitude?.toFixed(3)||'—'}°N`} detail={`${s?.longitude?.toFixed(3)||'—'}°E`}/>
         </div>
       </div>
+      {s?.spill_window && <div className="panel spill-window" data-testid="spill-window-panel">
+        <div className="eyebrow">ESTIMATED SPILL WINDOW</div>
+        <div className="window-block"><div className="wb-side"><small>OBSERVATION</small><b>{new Date(s.timestamp).toUTCString().slice(5,22)} UTC</b></div>
+          <div className="wb-arrow">←</div>
+          <div className="wb-side"><small>ESTIMATED ORIGIN</small><b>{new Date(s.spill_window.start).toUTCString().slice(5,22)} UTC → {new Date(s.spill_window.end).toUTCString().slice(11,17)}</b></div>
+        </div>
+        <small className="window-note">{s.spill_window.note}</small>
+      </div>}
     </div>
     <div className="panel detection-facts">
-      <div className="eyebrow">OBSERVATION RECORD</div>
+      <div className="eyebrow">{isReal?'HISTORICAL CASE RECORD':'OBSERVATION RECORD'}</div>
       <h2>{s?.id||'—'}</h2>
-      <p>Suspicious marine slick observed in the {s?.region_name||''} sector. The mask is generated from a deterministic demo scene for investigation flow demonstration.</p>
+      {isReal
+        ? <p>{s?.notice||''}</p>
+        : <p>Suspicious marine slick observed in the {s?.region_name||''} sector. The mask is generated from a deterministic demo scene for investigation flow demonstration.</p>}
+      <div className="fact-row"><span>Case type</span><b className={isReal?'green':'orange'}>{isReal?'Real historical':'Simulated'}</b></div>
       <div className="fact-row"><span>Detection time</span><b>{s?.timestamp?.replace('T',' · ').replace('Z',' UTC')}</b></div>
       <div className="fact-row"><span>Region</span><b>{s?.region_name}</b></div>
       <div className="fact-row"><span>Status</span><b>{s?.status}</b></div>
-      <div className="fact-row"><span>Source</span><b>Sentinel-1 SAR · Demo scene</b></div>
-      <div className="fact-row"><span>Confidence</span><b className="green">{s?.confidence}% · High</b></div>
+      <div className="fact-row"><span>Source</span><b>{isReal?'EMSA CleanSeaNet · public record':'Sentinel-1 SAR · Demo scene'}</b></div>
+      {s?.confidence!=null && <div className="fact-row"><span>Confidence</span><b className="green">{s.confidence}% · High</b></div>}
+      {isReal && s?.verified_facts && <div className="verified-facts" data-testid="verified-facts">
+        <div className="eyebrow">VERIFIED PUBLIC-RECORD FACTS</div>
+        {s.verified_facts.map((f,i)=><div key={i} className="vf-row"><ShieldCheck size={13}/>{f}</div>)}
+      </div>}
       <button className="primary-btn" data-testid="detection-run-drift-button" onClick={()=>action('drift')}><Waves size={15}/> RUN DRIFT RECONSTRUCTION</button>
     </div>
   </div>;
@@ -537,32 +566,61 @@ function Vessels({vessels,region,spill,setSelected,filters,setFilters}){
   </>;
 }
 
-function Attribution({ranking,vessels,selected,setSelected,notes,saveNote,spill}){
+function Attribution({attribution,vessels,selected,setSelected,notes,saveNote,spill}){
+  const ranking = attribution?.candidates || [];
+  const rejected = attribution?.rejected || [];
+  const [tab,setTab] = useState('candidates');
   const top=selected||vessels[0];
   const topRow=ranking.find(r=>r.vessel_id===top?.id)||ranking[0];
+  const scoreLines = topRow ? [
+    ['Spatial · source zone', topRow.spatial_score],
+    ['Temporal match', topRow.temporal_score],
+    ['Trajectory compatibility', topRow.trajectory_score],
+    ['Drift compatibility', topRow.drift_score],
+    ['Heading / speed', topRow.heading_score],
+    ['Behaviour anomaly', topRow.behaviour_score],
+    ['AIS continuity', topRow.ais_continuity_score],
+  ] : [];
   return <div className="attribution-grid">
     <div className="panel ranking-large">
       <div className="section-head"><div><div className="eyebrow">RULE-BASED CORRELATION · {spill?.region_name}</div><h2>Candidate ranking</h2></div><Badge tone="green">EXPLAINABLE</Badge></div>
-      <p className="muted-copy">Closest vessel is not automatically the answer. Scores combine spatial, temporal, trajectory and behavior evidence.</p>
-      {ranking.map((r,i)=><button className={`large-rank ${top?.id===r.vessel_id?'selected':''}`} key={r.vessel_id} onClick={()=>setSelected(vessels.find(v=>v.id===r.vessel_id))} data-testid={`attribution-candidate-${i+1}`}>
+      <p className="muted-copy">The closest ship isn't always the answer — scores combine spatial, temporal, trajectory, drift, behaviour and AIS continuity evidence.</p>
+      <div className="ranking-tabs">
+        <button className={tab==='candidates'?'active':''} data-testid="tab-candidates" onClick={()=>setTab('candidates')}>Candidates · {ranking.length}</button>
+        <button className={tab==='rejected'?'active':''} data-testid="tab-rejected" onClick={()=>setTab('rejected')}>Rejected · {rejected.length}</button>
+      </div>
+      {tab==='candidates' && ranking.map((r,i)=><button className={`large-rank ${top?.id===r.vessel_id?'selected':''}`} key={r.vessel_id} onClick={()=>setSelected(vessels.find(v=>v.id===r.vessel_id))} data-testid={`attribution-candidate-${i+1}`}>
         <span className={`rank-number rank-${Math.min(i+1,3)}`}>{String(i+1).padStart(2,'0')}</span>
         <div><b>{r.vessel}</b><small>{r.mmsi} · {r.distance} NM from source zone · {r.explanation}</small></div>
         <strong>{r.overall_score}%</strong><ChevronRight size={16}/>
       </button>)}
+      {tab==='rejected' && (rejected.length===0
+        ? <div className="empty-hint">All vessels remain in the candidate pool</div>
+        : rejected.map((r,i)=><div className="rejected-row" key={r.vessel_id} data-testid={`rejected-candidate-${i+1}`}>
+            <div className="rr-head"><b>{r.vessel}</b> <small>{r.mmsi}</small><Badge tone="orange">REJECTED · {r.overall_score}%</Badge></div>
+            <div className="rr-signals">
+              <span>Spatial · <b>{r.spatial_score}%</b></span>
+              <span>Temporal · <b>{r.temporal_score}%</b></span>
+              <span>Trajectory · <b>{r.trajectory_score}%</b></span>
+              <span>Drift · <b>{r.drift_score}%</b></span>
+              <span>AIS · <b>{r.ais_continuity_score}%</b></span>
+            </div>
+            <div className="rr-reason"><X size={13}/> {r.rejection_reason}</div>
+          </div>))}
     </div>
     <div className="panel explanation">
       <div className="eyebrow">SELECTED CANDIDATE</div>
       <div className="selected-name"><div className="big-rank">{String(topRow?.rank||1).padStart(2,'0')}</div><div><h2>{top?.name||'—'}</h2><Badge tone="orange">#{topRow?.rank||1} CANDIDATE</Badge></div></div>
-      <p>Why this candidate ranked here</p>
-      <ul>
-        <li>Historical trajectory intersects probable source zone</li>
-        <li>Vessel timing matches estimated spill origin</li>
-        <li>Heading is consistent with reconstructed drift</li>
-        <li>Speed profile matches expected movement</li>
-        <li>{top?.anomaly||'Behaviour analysed'}</li>
-      </ul>
-      <div className="score-bars">{topRow && [['Distance match',topRow.distance_score],['Temporal match',topRow.temporal_score],['Trajectory match',topRow.trajectory_score],['Drift compatibility',topRow.drift_score],['Behaviour match',topRow.behaviour_score]].map(([l,n])=><div key={l}><span>{l}<b>{n}%</b></span><div><i style={{width:`${n}%`}}/></div></div>)}</div>
-      <div className="overall-score"><span>OVERALL ATTRIBUTION SCORE</span><strong>{topRow?.overall_score||0}%</strong><small>Candidate confidence · not definitive proof</small></div>
+      <div className="why-block" data-testid="why-this-vessel">
+        <div className="why-title">Why this vessel ranked here</div>
+        {(topRow?.supporting_evidence||[]).map((x,i)=><div key={i} className="why-row supporting"><ShieldCheck size={13}/><span>{x}</span></div>)}
+        {(topRow?.contradicting_evidence||[]).length>0 && <>
+          <div className="why-title contradicting">Contradicting evidence</div>
+          {topRow.contradicting_evidence.map((x,i)=><div key={i} className="why-row contradicting"><span className="warn">⚠</span><span>{x}</span></div>)}
+        </>}
+      </div>
+      <div className="score-bars">{scoreLines.map(([l,n])=><div key={l}><span>{l}<b>{n}%</b></span><div><i style={{width:`${n}%`}}/></div></div>)}</div>
+      <div className="overall-score"><span>OVERALL INVESTIGATIVE SCORE</span><strong>{topRow?.overall_score||0}%</strong><small>Investigative confidence · not legal proof</small></div>
       <NoteBox targetType="vessel" targetId={top?.mmsi||'na'} notes={notes} saveNote={saveNote} candidate/>
     </div>
   </div>;
@@ -635,26 +693,73 @@ function Reports({data,action,spills,onOpen}){
 }
 
 function SettingsPage({saveSettings,spillId}){
-  const labels=['Distance match','Temporal match','Trajectory overlap','Drift compatibility','Heading / speed','Behaviour anomaly'];
-  const [weights,setWeights]=useState([20,20,20,15,10,15]);
-  useEffect(()=>{ axios.get(`${API}/investigations/${spillId}/settings`).then(r=>{const w=r.data.weights;if(w)setWeights([w.distance,w.temporal,w.trajectory,w.drift,w.heading,w.behaviour])}).catch(()=>{}); },[spillId]);
+  const labels=['Spatial · source zone','Temporal match','Trajectory compatibility','Drift compatibility','Heading / speed','Behaviour anomaly','AIS continuity'];
+  const [weights,setWeights]=useState([20,20,20,15,10,10,5]);
+  useEffect(()=>{ axios.get(`${API}/investigations/${spillId}/settings`).then(r=>{const w=r.data.weights;if(w)setWeights([w.spatial??w.distance??20,w.temporal??20,w.trajectory??20,w.drift??15,w.heading??10,w.behaviour??10,w.ais_continuity??5])}).catch(()=>{}); },[spillId]);
   const save=()=>{localStorage.setItem('ocean-forensic-weights',JSON.stringify(weights));saveSettings(weights)};
+  const total = weights.reduce((a,b)=>a+b,0);
   return <div className="settings-page">
     <div className="panel settings-card">
       <div className="eyebrow">ANALYTICS CONFIGURATION</div>
       <h2>Attribution score weights</h2>
-      <p>Weights used by the transparent prototype scoring engine for {spillId}.</p>
+      <p>Weights used by the transparent, rule-based scoring engine for {spillId}. Total <b>{total}%</b>.</p>
       {labels.map((x,i)=><div className="setting-row" key={x}>
         <span>{x}</span><b>{weights[i]}%</b>
         <input aria-label={`${x} weight`} type="range" min="0" max="50" value={weights[i]} onChange={e=>setWeights(w=>w.map((n,j)=>j===i?Number(e.target.value):n))}/>
-        <button aria-label={`Configure ${x}`} data-testid={`setting-${x.toLowerCase().replaceAll(' ','-')}`} onClick={save}><Settings size={14}/></button>
+        <button aria-label={`Configure ${x}`} data-testid={`setting-${x.toLowerCase().replaceAll(' ','-').replaceAll('·','')}`} onClick={save}><Settings size={14}/></button>
       </div>)}
       <button className="primary-btn" data-testid="save-weight-settings" onClick={save}>SAVE WEIGHTS</button>
     </div>
     <div className="panel settings-card">
       <div className="eyebrow">DATA SOURCES</div>
-      <h2>Demo connectors</h2>
-      {['Sentinel-1 SAR scene','AIS trajectory archive','Wind field · ECMWF demo','Ocean current · Copernicus demo'].map(x=><div className="connector" key={x}><span className="live-dot"/><b>{x}</b><Badge tone="green">ONLINE</Badge></div>)}
+      <h2>Prototype connectors</h2>
+      {[['Sentinel-1 SAR scene','simulated'],['AIS trajectory archive','simulated'],['Wind field · ECMWF','simulated'],['Ocean current · Copernicus','simulated'],['EMSA CleanSeaNet reference','real (public record)']].map(([x,mode])=><div className="connector" key={x}><span className="live-dot"/><b>{x}</b><Badge tone={mode.startsWith('real')?'cyan':'orange'}>{mode.toUpperCase()}</Badge></div>)}
+      <p className="muted-copy" style={{marginTop:14,fontSize:11}}>Architecture is prepared for future Sentinel-1 SAR ingestion, historical AIS datasets, wind/current fields and NOAA GNOME-style drift modelling.</p>
+    </div>
+  </div>;
+}
+
+function CasesPage({onOpen}){
+  const [cases,setCases] = useState({real:[],simulated:[]});
+  useEffect(()=>{ axios.get(`${API}/cases`).then(r=>setCases(r.data)).catch(()=>{}); },[]);
+  return <div className="cases-page" data-testid="cases-page">
+    <div className="cases-hero">
+      <div><div className="eyebrow"><span/> INVESTIGATION MODE</div>
+      <h2>Choose a case to investigate</h2>
+      <p>Ocean Forensic distinguishes verified historical incidents from simulated demonstrations. Each layer of every case is labelled as real or simulated.</p></div>
+    </div>
+    <div className="cases-section">
+      <div className="cases-heading"><Badge tone="cyan">REAL HISTORICAL CASES</Badge><small>Verified public-record incidents</small></div>
+      <div className="cases-grid">
+        {cases.real.map(c=><div key={c.id} className="case-card real" data-testid={`case-${c.id}`}>
+          <div className="cc-top"><Badge tone="cyan">REAL HISTORICAL INCIDENT</Badge><small>{c.timestamp?.slice(0,10)}</small></div>
+          <h3>{c.top_candidate || c.id}</h3>
+          <div className="cc-meta">
+            <div><small>Case ID</small><b>{c.id}</b></div>
+            <div><small>Region</small><b>{c.region_name}</b></div>
+            <div><small>Status</small><b>{c.status}</b></div>
+          </div>
+          <p>Detection service · <b>EMSA CleanSeaNet</b>. Prosecution outcome recorded at Truro Magistrates Court, October 2013.</p>
+          <div className="cc-facts">{(c.verified_facts||[]).slice(0,3).map((f,i)=><div key={i}><ShieldCheck size={12}/><span>{f}</span></div>)}</div>
+          <button className="primary-btn" data-testid={`open-case-${c.id}`} onClick={()=>onOpen(c)}><ChevronRight size={13}/> OPEN CASE FILE</button>
+        </div>)}
+      </div>
+    </div>
+    <div className="cases-section">
+      <div className="cases-heading"><Badge tone="orange">SIMULATED INVESTIGATIONS</Badge><small>Deterministic demonstration scenarios</small></div>
+      <div className="cases-grid">
+        {cases.simulated.map(c=><div key={c.id} className="case-card sim" data-testid={`case-${c.id}`}>
+          <div className="cc-top"><Badge tone="orange">SIMULATED / DEMO</Badge><small>{c.timestamp?.slice(0,10)}</small></div>
+          <h3>{c.id}</h3>
+          <div className="cc-meta">
+            <div><small>Region</small><b>{c.region_name}</b></div>
+            <div><small>Area</small><b>{c.area} km²</b></div>
+            <div><small>Confidence</small><b>{c.confidence}%</b></div>
+          </div>
+          <p>Deterministic scenario · <b>{c.status}</b>. Every quantitative value is synthetic and clearly labelled.</p>
+          <button className="outline-btn" data-testid={`open-case-${c.id}`} onClick={()=>onOpen(c)}><ChevronRight size={13}/> OPEN SIMULATION</button>
+        </div>)}
+      </div>
     </div>
   </div>;
 }
