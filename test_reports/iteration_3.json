@@ -1,0 +1,51 @@
+{
+  "summary": "Completed backend regression and browser validation for investigation persistence, notes, settings, PDF export, dashboard flows, and responsive layout. The reusable backend suite passed 9/9; focused checks found unknown PDF investigation IDs return 200 and the Settings screen does not reload persisted weights.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "GET /api/reports/{spill_id}/pdf",
+        "issue": "Unknown spill IDs return a valid 200 PDF for the fixed OF-2026-001 investigation instead of 404, allowing an incorrect report to be downloaded for another investigation.",
+        "priority": "HIGH"
+      }
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Settings persistence and reload",
+        "issue": "SAVE WEIGHTS successfully POSTs and the backend GET returns the persisted values, but SettingsPage never GETs them; after navigating to a fresh Settings screen the saved distance weight 31% renders as the default 20%.",
+        "affected_selectors": ["[data-testid=save-weight-settings]", "[aria-label=Distance match weight]"]
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml",
+    "/app/test_reports/iteration_3.json"
+  ],
+  "action_items": [
+    "Validate spill_id in GET /api/reports/{spill_id}/pdf and return 404 for unknown investigations.",
+    "Load /api/investigations/OF-2026-001/settings when SettingsPage mounts and initialize all sliders from the returned weights.",
+    "Consider preserving the stored investigation saved_at instead of overwriting it on every GET if it represents the save timestamp."
+  ],
+  "critical_code_review_comments": [
+    "report_download() ignores spill_id and always builds the OF-2026-001 report; this is inconsistent with the investigation and vessel 404 validation already present.",
+    "SettingsPage has only local state/localStorage initialization and a POST callback; the persisted settings GET endpoint is not integrated into the UI."
+  ],
+  "updated_files": [
+    "/app/test_reports/pytest/pytest_results.xml",
+    "/app/test_reports/iteration_3.json"
+  ],
+  "success_rate": {
+    "backend": "95% (9/9 regression passed; 1/1 invalid report-ID check failed)",
+    "frontend": "90% (core flows passed; settings reload persistence failed)"
+  },
+  "seed_data_creation": "Used deterministic synthetic demo data. Added TEST-prefixed vessel/timeline notes and test settings/evidence through public APIs for round-trip checks.",
+  "retest_needed": true,
+  "should_call_test_agent_after_fix": true,
+  "context_for_next_testing_agent": "Dashboard, detection, drift, vessel search/detail, attribution, vessel/timeline notes, timeline unsaved-text isolation, report download filename, PDF markers, API settings/evidence round trips, mobile overflow, and console/error scan passed. Recheck invalid PDF IDs and Settings UI values after fixes. APIs remain MOCKED deterministic Sentinel-1/AIS/environment/scoring demo data and are clearly labeled.",
+  "rca of the issue": "The PDF route constructs a fixed report without checking its path parameter. Settings persistence is backend-only: SettingsPage initializes [20,20,20,15,10,15] and POSTs changes but never requests the saved settings on mount, so a fresh component shows defaults despite Mongo-backed values. Investigation GET also replaces saved_at with the current timestamp on each read, which weakens saved-at semantics."
+}

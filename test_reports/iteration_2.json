@@ -1,0 +1,57 @@
+{
+  "summary": "Completed focused API and browser regression testing for notes, automatic investigation save metadata, PDF export, and responsive UI. Backend passed 9/9 tests; browser flows for vessel notes, timeline notes, PDF download, mobile layout, and error scan passed, with one timeline state bug reproduced.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "GET /api/investigation/{spill_id} and GET /api/investigations/{spill_id}/notes",
+        "issue": "MongoDB writes are attempted, but reads use process-local SAVED_INVESTIGATIONS/NOTES only; notes and saved investigations will not be restored after a backend restart, so claimed automatic persistence is not durable.",
+        "priority": "HIGH"
+      },
+      {
+        "endpoint": "Score settings / vessel evidence persistence",
+        "issue": "No backend endpoints or MongoDB persistence were found for score settings or vessel evidence, despite the requested automatic persistence scope; Settings currently saves only localStorage weights.",
+        "priority": "HIGH"
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Evidence Timeline NoteBox",
+        "issue": "Unsaved annotation text remains in the textarea when selecting another timeline event, making it appear attached to the newly selected event and risking accidental misattribution.",
+        "selector": "[data-testid=\"timeline-notes-input\"]",
+        "priority": "MEDIUM"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Load investigations and notes from MongoDB on startup or on GET, rather than relying only on in-memory dictionaries.",
+    "Implement persistence and API wiring for score settings and vessel evidence, or narrow the stated persistence scope.",
+    "Reset NoteBox text/status when target_type or target_id changes, or key the component by event target."
+  ],
+  "critical_code_review_comments": [
+    "persist() silently swallows every MongoDB exception, so the API reports success even when persistence is unavailable; log or surface failures while retaining graceful demo behavior.",
+    "investigation(), notes(), and report_download() accept arbitrary spill IDs but return the fixed OF-2026-001 demo payload; validate identifiers and return 404 for unknown investigations."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml",
+    "/app/test_reports/iteration_2.json"
+  ],
+  "success_rate": {
+    "backend": "100% (9/9)",
+    "frontend": "90% (core requested flows passed; 1 state bug reproduced)"
+  },
+  "seed_data_creation": "Used deterministic synthetic demo data. Added/updated TEST-prefixed note content through the public notes API for persistence verification.",
+  "retest_needed": true,
+  "should_call_test_agent_after_fix": true,
+  "context_for_next_testing_agent": "API health, investigation saved_at/notes, vessel and timeline note POST/GET, PDF headers/content sections, dashboard load, note UI saves, report download, mobile header, and error scan were covered. Recheck MongoDB restore behavior after restart and timeline event switching after the NoteBox fix.",
+  "rca of the issue": "Timeline NoteBox initializes local state only from its first render. React preserves the component instance while Timeline changes event, so text/status are not reinitialized for the new target. Persistence RCA: server writes to MongoDB but never reads collections back into NOTES/SAVED_INVESTIGATIONS; process memory is the effective source of truth. APIs and demo data are MOCKED deterministic synthetic Sentinel-1/AIS/environment data and are clearly labeled."
+}
