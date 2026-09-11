@@ -168,3 +168,142 @@
 .cc-facts svg{color:var(--cyan);margin-top:2px;flex-shrink:0}
 .case-card .primary-btn,.case-card .outline-btn{margin-top:auto;justify-content:center;padding:10px}
 @media(max-width:600px){.cc-meta{grid-template-columns:1fr 1fr}.window-block{grid-template-columns:1fr;gap:8px}.wb-arrow{transform:rotate(90deg)}}
+/* ================================
+   DRIFT RECONSTRUCTION ANIMATION
+   ================================ */
+
+.drift-marker {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  transform: translate(-50%, -50%);
+  z-index: 20;
+  transition:
+    left 0.85s ease-in-out,
+    top 0.85s ease-in-out;
+  pointer-events: none;
+}
+
+.drift-core {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  left: 4px;
+  top: 4px;
+  border-radius: 50%;
+  background: #00e5ff;
+  box-shadow:
+    0 0 8px #00e5ff,
+    0 0 18px rgba(0,229,255,.7);
+}
+
+.drift-pulse {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid #00e5ff;
+  animation: driftPulse 1.2s infinite;
+}
+
+.drift-marker span {
+  position: absolute;
+  left: 24px;
+  top: -5px;
+  white-space: nowrap;
+  font-size: 9px;
+  font-weight: 700;
+  color: #00e5ff;
+  letter-spacing: .08em;
+}
+
+@keyframes driftPulse {
+  0% {
+    transform: scale(.7);
+    opacity: .9;
+  }
+
+  70% {
+    transform: scale(1.6);
+    opacity: .15;
+  }
+
+  100% {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+
+/* Drift trail */
+
+.drift-trail {
+  position: absolute;
+  left: 36%;
+  top: 42%;
+  width: 27%;
+  height: 2px;
+  transform: rotate(-12deg);
+  transform-origin: left center;
+  pointer-events: none;
+  z-index: 8;
+}
+
+.trail-line {
+  width: 100%;
+  height: 2px;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(0,229,255,.8) 0 8px,
+    transparent 8px 14px
+  );
+  box-shadow: 0 0 7px rgba(0,229,255,.5);
+  animation: trailFlow 1.2s linear infinite;
+}
+
+@keyframes trailFlow {
+  from {
+    background-position: 0 0;
+  }
+
+  to {
+    background-position: 28px 0;
+  }
+}
+
+/* Drift controls */
+
+.drift-play-btn {
+  font-weight: 700 !important;
+  border-color: #00e5ff !important;
+}
+
+.drift-reset-btn {
+  font-weight: 700 !important;
+}
+
+/* Status */
+
+.drift-status {
+  position: absolute;
+  left: 14px;
+  bottom: 42px;
+  z-index: 15;
+  padding: 8px 11px;
+  border: 1px solid rgba(0,229,255,.35);
+  background: rgba(5,14,27,.88);
+  backdrop-filter: blur(5px);
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+
+.drift-status span {
+  font-size: 9px;
+  letter-spacing: .1em;
+  color: #8da1b8;
+}
+
+.drift-status b {
+  font-size: 11px;
+  color: #00e5ff;
+}

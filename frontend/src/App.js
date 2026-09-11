@@ -156,26 +156,292 @@ function WorldMap({spills, selected, onSelect}){
 }
 
 // ----------------- REGION MAP (existing detailed panel) -----------------
-function MapPanel({vessels, spill, region, compact=false}){
-  const [layers,setLayers]=useState({slick:true,source:true,tracks:true,wind:true});
+function MapPanel({vessels, spill, region, compact=false, animateDrift=false}){
+  const [layers,setLayers] = useState({
+    slick:true,
+    source:true,
+    tracks:true,
+    wind:true
+  });
+
+  const [drifting, setDrifting] = useState(false);
+  const [driftStep, setDriftStep] = useState(0);
+
   const label = spill?.region_name || region?.name || 'Ocean sector';
-  const coord = spill? `${spill.latitude.toFixed(2)}°N / ${spill.longitude.toFixed(2)}°E` : (region?`${region.center[0]}°N / ${region.center[1]}°E`:'—');
-  return <section className={`map-panel ${compact?'map-compact':''}`} data-testid="investigation-map">
-    <div className="map-grid"/>
-    <div className="map-ocean-label">{label.toUpperCase()} <span>{coord}</span></div>
-    {layers.tracks && vessels && vessels.slice(0,5).map((v,i)=><div key={v.id} className="track" style={{left:`${22+i*8}%`,top:`${40+i*2}%`,transform:`rotate(${i*9-15}deg)`}}/>)}
-    {layers.wind && <><div className="vector wind-v one">↗</div><div className="vector wind-v two">↗</div><div className="vector current-v">➜</div>
-      <div className="wind-legend"><Wind size={13}/> WIND {spill?.environment?.wind_speed||18} KM/H {spill?.environment?.wind_direction||'NE'}<br/><Waves size={13}/> CURRENT {spill?.environment?.current_speed||1.2} KT {spill?.environment?.current_direction||'E'}</div></>}
-    {layers.slick && <div className="slick" data-testid="spill-polygon"><span>SLICK · {spill?.area||18.6} KM²</span></div>}
-    {layers.source && <div className="source-zone" data-testid="source-zone-viz"><i/><i className="medium-ring"/><span>PROBABLE SOURCE ZONE<br/><b>{spill?.source_zone?.confidence ? `${spill.source_zone.confidence}% confidence` : 'Historical record'}</b><small>high · medium probability</small></span></div>}
-    {vessels && vessels.slice(0,7).map((v,i)=><div key={v.id} className={`vessel-dot ${i===0?'priority':''}`} style={{left:`${28+(i*9)%57}%`,top:`${58-(i*5)%34}%`}} title={v.name}><Ship size={13}/></div>)}
-    <div className="map-toolbar">
-      <button data-testid="map-layer-button" onClick={()=>setLayers(x=>({...x,tracks:!x.tracks}))}><Layers size={14}/> Tracks</button>
-      <button data-testid="map-source-toggle" onClick={()=>setLayers(x=>({...x,source:!x.source}))}><MapPin size={14}/> Source zone</button>
-      <button data-testid="map-wind-toggle" onClick={()=>setLayers(x=>({...x,wind:!x.wind}))}><Wind size={14}/> Wind</button>
-    </div>
-    <div className="map-scale">0 ───── 10 ───── 20 NM</div>
-  </section>;
+
+  const coord = spill
+    ? `${spill.latitude.toFixed(2)}°N / ${spill.longitude.toFixed(2)}°E`
+    : (
+        region
+          ? `${region.center[0]}°N / ${region.center[1]}°E`
+          : '—'
+      );
+
+  /*
+   * BACKWARD RECONSTRUCTION
+   *
+   * Start = observed oil slick
+   * End   = probable source zone
+   *
+   * Oil moves:
+   * NOW → T−3H → T−6H → T−9H → T−12H
+   *
+   * The direction is toward the green source zone.
+   */
+  const driftPositions = [
+  { left:'33%', top:'72%', time:'SOURCE VESSEL' },
+  { left:'37%', top:'68%', time:'T−9H' },
+  { left:'41%', top:'64%', time:'T−6H' },
+  { left:'45%', top:'60%', time:'T−3H' },
+  { left:'50%', top:'55%', time:'OIL SLICK' }
+];
+
+  useEffect(() => {
+    if (!animateDrift || !drifting) return;
+
+    const timer = setInterval(() => {
+      setDriftStep(prev => {
+        if (prev >= driftPositions.length - 1) {
+          setDrifting(false);
+          return prev;
+        }
+
+        return prev + 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [drifting, animateDrift]);
+
+  const startDrift = () => {
+    setDriftStep(0);
+    setDrifting(true);
+  };
+
+  const resetDrift = () => {
+    setDrifting(false);
+    setDriftStep(0);
+  };
+
+  const currentPosition = driftPositions[driftStep];
+
+  return (
+    <section
+      className={`map-panel ${compact ? 'map-compact' : ''}`}
+      data-testid="investigation-map"
+    >
+
+      <div className="map-grid"/>
+
+      {/* MAP LABEL */}
+      <div className="map-ocean-label">
+        {label.toUpperCase()}
+        <span>{coord}</span>
+      </div>
+
+      {/* VESSEL TRACKS */}
+      {layers.tracks &&
+        vessels &&
+        vessels.slice(0,5).map((v,i) => (
+          <div
+            key={v.id}
+            className="track"
+            style={{
+              left:`${22+i*8}%`,
+              top:`${40+i*2}%`,
+              transform:`rotate(${i*9-15}deg)`
+            }}
+          />
+        ))
+      }
+
+      {/* WIND + CURRENT */}
+      {layers.wind && (
+        <>
+          <div className="vector wind-v one">↗</div>
+          <div className="vector wind-v two">↗</div>
+          <div className="vector current-v">➜</div>
+
+          <div className="wind-legend">
+            <Wind size={13}/>
+            WIND {spill?.environment?.wind_speed || 18} KM/H{' '}
+            {spill?.environment?.wind_direction || 'NE'}
+            <br/>
+            <Waves size={13}/>
+            CURRENT {spill?.environment?.current_speed || 1.2} KT{' '}
+            {spill?.environment?.current_direction || 'E'}
+          </div>
+        </>
+      )}
+
+      {/* OIL SLICK */}
+      {layers.slick && (
+        <div
+          className="slick"
+          data-testid="spill-polygon"
+        >
+          <span>
+            SLICK · {spill?.area || 18.6} KM²
+          </span>
+        </div>
+      )}
+
+      {/* PROBABLE SOURCE ZONE */}
+      {layers.source && (
+        <div
+          className="source-zone"
+          data-testid="source-zone-viz"
+        >
+          <i/>
+          <i className="medium-ring"/>
+
+          <span>
+            PROBABLE SOURCE ZONE
+            <br/>
+            <b>
+              {spill?.source_zone?.confidence
+                ? `${spill.source_zone.confidence}% confidence`
+                : 'Historical record'}
+            </b>
+            <small>high · medium probability</small>
+          </span>
+        </div>
+      )}
+
+      {/* ========================================
+          OIL DRIFT RECONSTRUCTION
+          ======================================== */}
+
+      {animateDrift && (
+        <>
+          {/* Path from oil slick → source */}
+          <div
+            className="drift-trail"
+            style={{
+              left:'53%',
+              top:'45%',
+              width:`${17 + driftStep * 4.25}%`
+            }}
+          >
+            <div className="trail-line"/>
+          </div>
+
+          {/* Moving oil marker */}
+          <div
+            className="drift-marker"
+            style={{
+              left:currentPosition.left,
+              top:currentPosition.top
+            }}
+          >
+            <div className="drift-pulse"/>
+            <div className="drift-core"/>
+
+            <span>
+              {currentPosition.time}
+            </span>
+          </div>
+        </>
+      )}
+
+      {/* VESSELS — THESE DO NOT MOVE */}
+      {vessels &&
+        vessels.slice(0,7).map((v,i) => (
+          <div
+            key={v.id}
+            className={`vessel-dot ${i===0 ? 'priority' : ''}`}
+            style={{
+              left:`${28+(i*9)%57}%`,
+              top:`${58-(i*5)%34}%`
+            }}
+            title={v.name}
+          >
+            <Ship size={13}/>
+          </div>
+        ))
+      }
+
+      {/* MAP CONTROLS */}
+      <div className="map-toolbar">
+
+        <button
+          data-testid="map-layer-button"
+          onClick={() =>
+            setLayers(x => ({
+              ...x,
+              tracks:!x.tracks
+            }))
+          }
+        >
+          <Layers size={14}/>
+          Tracks
+        </button>
+
+        <button
+          data-testid="map-source-toggle"
+          onClick={() =>
+            setLayers(x => ({
+              ...x,
+              source:!x.source
+            }))
+          }
+        >
+          <MapPin size={14}/>
+          Source zone
+        </button>
+
+        <button
+          data-testid="map-wind-toggle"
+          onClick={() =>
+            setLayers(x => ({
+              ...x,
+              wind:!x.wind
+            }))
+          }
+        >
+          <Wind size={14}/>
+          Wind
+        </button>
+
+        {/* DRIFT CONTROLS */}
+        {animateDrift && (
+          <>
+            <button
+              className="drift-play-btn"
+              onClick={
+                drifting
+                  ? () => setDrifting(false)
+                  : startDrift
+              }
+            >
+              {drifting ? '❚❚ PAUSE' : '▶ PLAY DRIFT'}
+            </button>
+
+            <button
+              className="drift-reset-btn"
+              onClick={resetDrift}
+            >
+              ↻ RESET
+            </button>
+          </>
+        )}
+
+      </div>
+
+      <div className="map-scale">
+        0 ───── 10 ───── 20 NM
+      </div>
+
+      {/* DRIFT STATUS */}
+      {animateDrift && (
+        <div className="drift-status">
+          <span>SOURCE TO SLICK</span>
+          <b>{currentPosition.time}</b>
+        </div>
+      )}
+
+    </section>
+  );
 }
 
 function Stat({label,value,detail,tone='cyan',test}){return <div className="stat" data-testid={test}><div className="stat-label">{label}</div><strong className={tone}>{value}</strong><small>{detail}</small></div>}
@@ -513,7 +779,12 @@ function Drift({data,action}){
     <div className="drift-grid">
       <div className="panel">
         <div className="section-head"><h3>Reconstructed movement</h3><Badge tone="green">MODEL {drift?'COMPLETE':'READY'}</Badge></div>
-        <MapPanel vessels={data?.vessels||[]} spill={s} compact/>
+        <MapPanel
+          vessels={data?.vessels || []}
+          spill={s}
+          compact
+          animateDrift
+        />
         <div className="drift-path-labels"><span>← SOURCE ZONE<br/><b>12h prior</b></span><span>OBSERVED SLICK<br/><b>{s?.timestamp?.slice(11,16)} UTC</b></span></div>
       </div>
       <div className="panel environment">
@@ -766,17 +1037,43 @@ function CasesPage({onOpen}){
 
 function VesselDrawer({vessel,close}){
   return <div className="drawer" data-testid="vessel-detail-panel">
-    <button className="close-btn" aria-label="Close vessel details" onClick={close} data-testid="close-vessel-panel"><X size={17}/></button>
+    <button className="close-btn" aria-label="Close vessel details" onClick={close} data-testid="close-vessel-panel">
+      <X size={17}/>
+    </button>
+
     <div className="eyebrow">VESSEL PROFILE / AIS</div>
-    <div className="drawer-title"><div className="drawer-ship"><Ship size={22}/></div><div><h2>{vessel.name}</h2><Badge tone={vessel.score>50?'orange':'muted'}>{vessel.score>50?'CANDIDATE':'MONITORED'}</Badge></div></div>
-    <div className="drawer-stats"><Stat label="MMSI" value={vessel.mmsi} detail="AIS identity"/><Stat label="SPEED" value={`${vessel.speed} kn`} detail="Current"/><Stat label="HEADING" value={`${vessel.heading}°`} detail="COG"/></div>
-    <div className="eyebrow">CURRENT POSITION</div>
-    <div className="position-box"><MapPin size={16}/><b>{vessel.latitude}°N · {vessel.longitude}°E</b><small>Updated 09:45 UTC</small></div>
-    <div className="eyebrow">BEHAVIOUR ANALYSIS</div>
-    <div className="chart-box">
-      <ResponsiveContainer width="100%" height={145}><LineChart data={chartData}><XAxis dataKey="t" hide/><YAxis hide/><Tooltip contentStyle={{background:'#101a2c',border:'1px solid #273851',fontSize:11}}/><Line type="monotone" dataKey="speed" stroke="#00e5ff" strokeWidth={2} dot={false}/><Line type="monotone" dataKey="dist" stroke="#ff9f0a" strokeWidth={2} dot={false}/></LineChart></ResponsiveContainer>
-      <div className="chart-key"><span><i className="cyan-line"/> Speed</span><span><i className="orange-line"/> Distance to source</span></div>
+
+    <div className="drawer-title">
+      <div className="drawer-ship"><Ship size={22}/></div>
+      <div>
+        <h2>{vessel.name}</h2>
+        <Badge tone={vessel.score>50?'orange':'muted'}>
+          {vessel.score>50?'CANDIDATE':'MONITORED'}
+        </Badge>
+      </div>
     </div>
-    <div className="anomaly"><Zap size={15}/><span><b>Anomaly analysis</b><small>{vessel.anomaly}</small></span></div>
+
+    <div className="drawer-stats">
+      <Stat label="MMSI" value={vessel.mmsi} detail="AIS identity"/>
+      <Stat label="SPEED" value={`${vessel.speed} kn`} detail="Current"/>
+      <Stat label="HEADING" value={`${vessel.heading}°`} detail="COG"/>
+    </div>
+
+    <div className="eyebrow">CURRENT POSITION</div>
+
+    <div className="position-box">
+      <MapPin size={16}/>
+      <b>{vessel.latitude}°N · {vessel.longitude}°E</b>
+      <small>Updated 09:45 UTC</small>
+    </div>
+
+    <div className="anomaly">
+      <Zap size={15}/>
+      <span>
+        <b>Anomaly analysis</b>
+        <small>{vessel.anomaly}</small>
+      </span>
+    </div>
   </div>;
 }
+
